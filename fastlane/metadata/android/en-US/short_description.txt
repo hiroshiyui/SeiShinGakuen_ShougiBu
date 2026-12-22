@@ -1,1 +1,1 @@
-Offline Shogi with an AlphaZero-style AI and eight opponents.
+Offline Shogi with a Bonanza-method AI and eight opponents.

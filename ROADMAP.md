@@ -2,7 +2,9 @@
 
 A mobile Shogi game for Android, built in Godot 4.7 with a Rust (GDExtension)
 native core for move generation, rule enforcement, and AI (ONNX Runtime +
-MCTS against the Bonanza policy+value network).
+MCTS against the Bonanza policy+value network). Bonanza, i.e. supervised
+learning from game records, is the project's preferred paradigm and model,
+not AlphaZero self-play.
 
 ---
 

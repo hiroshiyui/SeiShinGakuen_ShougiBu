@@ -8,7 +8,8 @@ rules, encoder, MCTS, and ONNX inference layer lives in `native/shogi_core/`;
 its compiled libraries are copied to `native/bin/` and are not tracked.
 Assets are grouped by purpose under `assets/` (`fonts/`, `themes/`, `ui/`,
 `characters/`, `sounds/`, etc.). Documentation is in `docs/`, with ADRs in
-`docs/adr/`. The bundled AI model is `models/bonanza.onnx`.
+`docs/adr/`. The bundled AI model is `models/bonanza.onnx`;
+Bonanza (supervised learning from game records) is the preferred paradigm.
 
 ## Build, Test, and Development Commands
 

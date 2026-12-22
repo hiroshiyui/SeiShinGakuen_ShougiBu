@@ -8,6 +8,10 @@ All notable changes to this project. Format follows
 
 ## [Unreleased]
 
+### Docs
+- AI の説明を「AlphaZero 系」から「Bonanza 方式」に改めた。同梱モデルは
+  棋譜からの教師あり学習によるもので、AI の動作自体に変更はない。
+
 ## [1.1.4] — 2026-11-16
 
 ### Changed
