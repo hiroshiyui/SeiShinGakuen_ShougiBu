@@ -23,7 +23,10 @@ extends Node
 #   rematch                                     after a game: the sender
 #           wants another. Once both have asked, the host sends a new
 #           `start` with the sides swapped.
-#   ping / pong                                 keepalive.
+#   ping                                        keepalive, sent by both
+#           sides. Never answered: a reply per message would let a
+#           peer make us send without limit. (`pong` from versions up
+#           to 1.1.4 is accepted and ignored.)
 #   error   {reason}                            sender is closing.
 #
 # The receiver never trusts a move: GameController checks every one with
@@ -56,13 +59,17 @@ const TIMEOUT_SEC := 8.0
 const RECONNECT_WINDOW_SEC := 60.0
 const RECONNECT_RETRY_SEC := 2.0
 const MAX_LINE := 65536
+# Most we queue for a peer that has stopped reading before dropping it.
+# The longest honest message (a full move list) is about 8 KB.
+const MAX_OUT := 262144
 const HELLO_TIMEOUT_SEC := 5.0
 # Longest game we accept from a peer (a real game is a few hundred plies).
 const MAX_MOVES := 1000
 const NAME_MAX := 40
 # Host: connections that haven't said hello yet wait here, each with its
-# own deadline, instead of taking the seat. A flood of junk connections
-# then can't bump a real guest that is mid-handshake.
+# own deadline, instead of taking the seat. When the queue is full, the
+# address holding the most places loses its oldest one, so a flood from
+# one device can't bump a real guest that is mid-handshake.
 const MAX_PENDING := 4
 
 enum Role { NONE, HOST, GUEST }
@@ -91,10 +98,17 @@ var _rematch_local: bool = false
 var _rematch_remote: bool = false
 
 var _server: TCPServer = null
-# Host only: [{peer: StreamPeerTCP, buf: PackedByteArray, since: int}]
+# Host only: [{peer: StreamPeerTCP, ip: String, buf: PackedByteArray, since: int}]
 var _pending: Array = []
 var _peer: StreamPeerTCP = null
 var _buf: PackedByteArray = PackedByteArray()
+# Bytes the socket hasn't taken yet (see _flush).
+var _out: PackedByteArray = PackedByteArray()
+var _out_overflow: bool = false
+# True between the lobby's `game_started` and the game scene being ready.
+# Nothing is read meanwhile, so no move or result arrives unheard; it
+# waits in the socket.
+var _on_hold: bool = false
 var _handshaken: bool = false
 # The guest's hello waits until the TCP connection is actually up.
 var _hello_pending: bool = false
@@ -157,6 +171,9 @@ func close(notify: String = "") -> void:
 	_peer = null
 	_server = null
 	_buf.clear()
+	_out.clear()
+	_out_overflow = false
+	_on_hold = false
 	_handshaken = false
 	_lost_since_msec = 0
 	role = Role.NONE
@@ -183,9 +200,21 @@ func send_resign() -> void:
 func send_declare() -> void:
 	_send({"t": "declare"})
 
+# Pause / resume message handling across the lobby → game scene switch.
+func hold_messages() -> void:
+	_on_hold = true
+
+func resume_messages() -> void:
+	if not _on_hold:
+		return
+	_on_hold = false
+	# The pause was ours; don't count it as the peer's silence.
+	_last_rx_msec = Time.get_ticks_msec()
+
 func finish_game() -> void:
 	in_game = false
-	post_game = true
+	# A session that is already closed can't offer a rematch.
+	post_game = role != Role.NONE
 	_rematch_local = false
 	_rematch_remote = false
 
@@ -219,12 +248,12 @@ func _begin_game(host_is_sente: bool) -> void:
 # --- polling ---------------------------------------------------------------
 
 func _process(_delta: float) -> void:
-	if role == Role.NONE:
+	if role == Role.NONE or _on_hold:
 		return
 	var now := Time.get_ticks_msec()
 	if role == Role.HOST:
 		_poll_pending(now)
-		if role == Role.NONE:
+		if role == Role.NONE or _on_hold:
 			return
 	# Checked every frame, so a connection that never completes a
 	# handshake can't keep a lost game waiting forever.
@@ -248,8 +277,12 @@ func _process(_delta: float) -> void:
 		_:
 			_on_connection_dropped()
 			return
+	_flush()
 	_read_available()
-	if _peer == null:
+	if _peer == null or _on_hold:
+		return
+	if _out_overflow:
+		_on_connection_dropped()  # it stopped reading
 		return
 	if not _handshaken:
 		if now - _adopted_msec >= int(HELLO_TIMEOUT_SEC * 1000.0):
@@ -268,10 +301,11 @@ func _process(_delta: float) -> void:
 func _poll_pending(now: int) -> void:
 	while _server != null and _server.is_connection_available():
 		var incoming := _server.take_connection()
-		if _pending.size() >= MAX_PENDING:
-			(_pending.pop_front()["peer"] as StreamPeerTCP).disconnect_from_host()
 		incoming.set_no_delay(true)
-		_pending.append({"peer": incoming, "buf": PackedByteArray(), "since": now})
+		_pending.append({"peer": incoming, "ip": incoming.get_connected_host(),
+			"buf": PackedByteArray(), "since": now})
+		if _pending.size() > MAX_PENDING:
+			_evict_pending()
 	var i := 0
 	while i < _pending.size():
 		var entry: Dictionary = _pending[i]
@@ -309,6 +343,18 @@ func _poll_pending(now: int) -> void:
 		_pending.remove_at(i)
 		p.disconnect_from_host()
 
+# Drops the oldest pending connection of the address that holds the most.
+func _evict_pending() -> void:
+	var counts := {}
+	for p in _pending:
+		counts[p["ip"]] = int(counts.get(p["ip"], 0)) + 1
+	var most: int = counts.values().max()
+	for i in _pending.size():
+		if int(counts[_pending[i]["ip"]]) == most:
+			(_pending[i]["peer"] as StreamPeerTCP).disconnect_from_host()
+			_pending.remove_at(i)
+			return
+
 func _connect_to_host() -> bool:
 	_next_retry_msec = Time.get_ticks_msec() + int(RECONNECT_RETRY_SEC * 1000.0)
 	var p := StreamPeerTCP.new()
@@ -321,6 +367,8 @@ func _adopt_peer(p: StreamPeerTCP) -> void:
 	_peer = p
 	_peer.set_no_delay(true)
 	_buf.clear()
+	_out.clear()
+	_out_overflow = false
 	_handshaken = false
 	_last_rx_msec = Time.get_ticks_msec()
 	_last_ping_msec = _last_rx_msec
@@ -380,7 +428,22 @@ func _check_reconnect_window(now: int) -> void:
 func _send(msg: Dictionary) -> void:
 	if _peer == null or _peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		return
-	_peer.put_data((JSON.stringify(msg) + "\n").to_utf8_buffer())
+	if _out_overflow:
+		return
+	_out.append_array((JSON.stringify(msg) + "\n").to_utf8_buffer())
+	_flush()
+	# Only flagged here; _process drops the connection, so callers never
+	# see the session change under them.
+	_out_overflow = _out.size() > MAX_OUT
+
+# Hands the socket what it will take now. put_data() would instead block
+# the main thread for as long as the peer doesn't read.
+func _flush() -> void:
+	if _out.is_empty():
+		return
+	var res: Array = _peer.put_partial_data(_out)
+	if int(res[0]) == OK:
+		_out = _out.slice(int(res[1]))
 
 func _read_available() -> void:
 	# Never buffer more than one line's worth; a longer line is an error
@@ -390,7 +453,7 @@ func _read_available() -> void:
 		var res: Array = _peer.get_partial_data(n)
 		if int(res[0]) == OK:
 			_buf.append_array(res[1])
-	while _peer != null:
+	while _peer != null and not _on_hold:
 		var nl := _buf.find(10)  # '\n'
 		if nl > MAX_LINE or (nl < 0 and _buf.size() > MAX_LINE):
 			_fail("受信データが不正です")
@@ -436,13 +499,13 @@ func _handle(msg: Dictionary) -> void:
 		_on_hello(msg)
 		return
 	match t:
-		"ping":
-			_send({"t": "pong"})
-		"pong":
-			pass
+		"ping", "pong":
+			pass  # any message counts as a sign of life
 		"start":
 			if role != Role.GUEST or in_game:
 				return  # a start in the middle of a game would reset the board
+			if post_game and not _rematch_local:
+				return  # we never asked for a rematch
 			var gid: Variant = msg.get("game_id")
 			var token: Variant = msg.get("token")
 			var sente: Variant = msg.get("host_is_sente")

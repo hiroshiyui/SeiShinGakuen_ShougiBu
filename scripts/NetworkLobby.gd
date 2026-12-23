@@ -5,7 +5,7 @@ extends Control
 # and join one. Once NetSession reports `game_started`, the game scene
 # takes over; NetSession (an autoload) keeps the connection open.
 
-enum State { IDLE, HOSTING, BROWSING, CONNECTING }
+enum State { IDLE, HOSTING, BROWSING, CONNECTING, STARTING }
 
 const IDLE_TEXT := "同じ Wi-Fi につないだ\n相手と対局します。\n片方が「対局を作る」、もう片方が\n「対局に参加する」を選んでください。"
 
@@ -46,6 +46,8 @@ func _set_state(s: State, text: String) -> void:
 		_refresh_list()
 
 func _on_host_pressed() -> void:
+	if _state == State.STARTING:
+		return
 	if _state == State.HOSTING:
 		_cancel()
 		return
@@ -57,6 +59,8 @@ func _on_host_pressed() -> void:
 	_set_state(State.HOSTING, "相手の参加を待っています…\nこの端末の名前：%s" % name)
 
 func _on_join_pressed() -> void:
+	if _state == State.STARTING:
+		return
 	if _state == State.BROWSING:
 		_cancel()
 		return
@@ -87,11 +91,16 @@ func _on_game_chosen(index: int) -> void:
 	_set_state(State.CONNECTING, "%s に接続しています…" % h["name"])
 
 func _cancel() -> void:
+	if _state == State.STARTING:
+		return
 	_discovery.stop()
 	NetSession.close()
 	_set_state(State.IDLE, IDLE_TEXT)
 
 func _on_game_started() -> void:
+	_state = State.STARTING
+	# The game scene resumes them once it is listening.
+	NetSession.hold_messages()
 	_discovery.stop()
 	SceneTransition.go_to("res://scenes/Main.tscn")
 
@@ -117,6 +126,8 @@ func _handle_back() -> void:
 	_back_to_title()
 
 func _back_to_title() -> void:
+	if _state == State.STARTING:
+		return  # the game scene is on its way; closing now would strand it
 	_discovery.stop()
 	NetSession.close()
 	SceneTransition.go_to("res://scenes/MainMenu.tscn")

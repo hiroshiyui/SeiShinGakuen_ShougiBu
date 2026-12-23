@@ -140,9 +140,9 @@ func _receive_beacons() -> void:
 			continue
 		if str(msg.get("app", "")) != Net.APP_ID:
 			continue
-		if int(msg.get("proto", -1)) != Net.PROTO:
+		if _to_int(msg.get("proto")) != Net.PROTO:
 			continue
-		var port := int(msg.get("port", 0))
+		var port := _to_int(msg.get("port"))
 		if port <= 0 or port > 65535:
 			continue
 		if not _is_lan_address(address):
@@ -164,6 +164,11 @@ func _receive_beacons() -> void:
 			changed = true
 	if changed:
 		hosts_changed.emit()
+
+# A number from a beacon, or -1. int() on any other JSON type is a
+# script error, which would abort the whole receive loop.
+static func _to_int(v: Variant) -> int:
+	return int(v) if v is int or v is float else -1
 
 # --- mDNS ------------------------------------------------------------------
 

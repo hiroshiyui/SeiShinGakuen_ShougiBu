@@ -287,6 +287,8 @@ func _ready() -> void:
 		_greet()
 	if Settings.mode != Settings.Mode.H_VS_H and not _ai_enabled and not _lan:
 		_show_ai_load_error.call_deferred()
+	if _lan:
+		NetSession.resume_messages()
 	_maybe_start_ai_turn()
 
 # Board is a square sized to fit within the Layout. The Layout itself is
@@ -1066,6 +1068,8 @@ func _on_promo_canceled() -> void:
 	_commit_move(m)
 
 func _commit_move(m: Dictionary) -> void:
+	if _game_over:
+		return
 	var mover := "後手" if _core.side_to_move_gote() else "先手"
 	
 	# Determine if it's a capture BEFORE applying the move
@@ -1202,6 +1206,11 @@ func _check_end_state() -> void:
 # `winner` is "先手" / "後手", or "" for a draw.
 func _end_game(text: String, terminator: String, winner: String = "") -> void:
 	_game_over = true
+	# The peer can end the game while one of our questions is open; its
+	# answer no longer means anything.
+	_pending_move = {}
+	_promo_dialog.hide()
+	_quit_dialog.hide()
 	if _lan:
 		NetSession.finish_game()
 		_rematch_ok = NetSession.post_game
@@ -1332,6 +1341,11 @@ func _on_gameover_action(action: StringName) -> void:
 	Settings.review_kif_path = _gameover_kif_path
 	Settings.review_start_ply = _comment_ply
 	_gameover_dialog.hide()
+	_leaving = true
+	if _lan:
+		# Leaving the board ends the session; the peer is told instead of
+		# waiting for a rematch.
+		NetSession.close()
 	SceneTransition.go_to("res://scenes/KifuReviewer.tscn")
 
 # Writes the finished game's KIF and returns a one-line status for the

@@ -29,6 +29,12 @@ func _main() -> void:
 	await _test_reconnect_needs_token()
 	await _test_resync_rejects_move_for_other_side()
 	await _test_flood_does_not_bump_guest()
+	await _test_flood_from_one_address_spares_others()
+	await _test_peer_that_never_reads_cannot_freeze()
+	await _test_no_rematch_on_closed_session()
+	await _test_unrequested_rematch_ignored()
+	await _test_messages_wait_while_on_hold()
+	await _test_bad_beacon_does_not_stop_discovery()
 	await _test_bad_types_end_session()
 	await _test_oversized_line_ends_session()
 	await _test_start_mid_game_ignored()
@@ -380,3 +386,116 @@ func _test_flood_does_not_bump_guest() -> void:
 	for c: StreamPeerTCP in junk:
 		c.disconnect_from_host()
 	await _close_pair([h, g])
+
+# With the queue full, the device hogging it loses a place, not the
+# oldest connection overall.
+func _test_flood_from_one_address_spares_others() -> void:
+	print("connection flood from one address")
+	var h: Node = _make("eH")
+	h.host("H")
+	var first := StreamPeerTCP.new()
+	if first.bind(0, "127.0.0.2") != OK:
+		print("  skip  needs a second loopback address")
+		await _close_pair([h])
+		return
+	first.connect_to_host("127.0.0.1", h.listen_port)
+	await _wait_for(func():
+		first.poll()
+		return h._pending.size() == 1, 2.0)
+	var junk: Array = []
+	for i in Net.MAX_PENDING + 3:
+		junk.append(await _raw_client(h.listen_port))
+	for i in 5:
+		await process_frame
+	_check(h._pending.size() <= Net.MAX_PENDING, "queue stays within its limit")
+	_check(h._pending.any(func(p): return p["ip"] == "127.0.0.2"), "the other device keeps its place")
+	first.disconnect_from_host()
+	for c: StreamPeerTCP in junk:
+		c.disconnect_from_host()
+	await _close_pair([h])
+
+# A peer that floods us and never reads used to block the main thread in
+# put_data() until it hung up.
+func _test_peer_that_never_reads_cannot_freeze() -> void:
+	print("peer that never reads")
+	var h: Node = _make("nH")
+	h.host("H")
+	var raw := await _raw_client(h.listen_port)
+	raw.put_data((JSON.stringify({"t": "hello", "proto": Net.PROTO, "app": Net.APP_ID,
+		"name": "X", "game_id": "", "token": "", "moves": []}) + "\n").to_utf8_buffer())
+	await _wait_for(func(): return h.in_game, 2.0)
+	raw.put_data("{\"t\":\"ping\"}\n".repeat(1000).to_utf8_buffer())
+	for i in 10:
+		await process_frame
+	_check(h.in_game and h._out.is_empty(), "pings are not answered")
+	_events.clear()
+	var worst := 0
+	var until := Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < until and not "nH:lost" in _events:
+		var t := Time.get_ticks_msec()
+		h._send({"t": "ping", "pad": "x".repeat(200000)})
+		worst = maxi(worst, Time.get_ticks_msec() - t)
+		await process_frame
+	_check(worst < 500, "sending never blocks (worst %d ms)" % worst)
+	_check("nH:lost" in _events, "the peer is dropped once the queue is full")
+	raw.disconnect_from_host()
+	await _close_pair([h])
+
+func _test_no_rematch_on_closed_session() -> void:
+	print("no rematch on a closed session")
+	var pair: Array = await _pair("c")
+	pair[0].close()
+	pair[0].finish_game()
+	_check(not pair[0].post_game, "a closed session offers no rematch")
+	await _close_pair(pair)
+
+func _test_unrequested_rematch_ignored() -> void:
+	print("unrequested rematch")
+	var pair: Array = await _pair("u")
+	var h: Node = pair[0]
+	var g: Node = pair[1]
+	g.finish_game()
+	h._send({"t": "start", "game_id": "ffffffff", "token": "x", "host_is_sente": true})
+	for i in 20:
+		await process_frame
+	_check(not g.in_game and g.post_game, "guest ignores a start it didn't ask for")
+	await _close_pair(pair)
+
+# Between the lobby and the game scene nobody listens yet.
+func _test_messages_wait_while_on_hold() -> void:
+	print("messages during the scene switch")
+	var pair: Array = await _pair("p")
+	var sente: Node = pair[1] if pair[0].local_is_gote else pair[0]
+	var gote: Node = pair[0] if sente == pair[1] else pair[1]
+	var tag := "pH" if gote == pair[0] else "pG"
+	_events.clear()
+	gote.hold_messages()
+	sente.send_move("7g7f")
+	sente.send_resign()
+	for i in 20:
+		await process_frame
+	_check(_events.is_empty() and gote.moves.is_empty(), "nothing is delivered on hold")
+	gote.resume_messages()
+	var got := await _wait_for(func(): return (tag + ":move:7g7f") in _events, 2.0)
+	_check(got, "the move is delivered afterwards")
+	await _close_pair(pair)
+
+func _test_bad_beacon_does_not_stop_discovery() -> void:
+	print("malformed beacons")
+	var browser: Node = Discovery.new()
+	root.add_child(browser)
+	browser.start_browse()
+	var udp := PacketPeerUDP.new()
+	udp.set_dest_address("127.0.0.1", Discovery.BEACON_PORT)
+	for bad: Variant in [[], {}, null, "1", true]:
+		udp.put_packet(JSON.stringify({"app": Net.APP_ID, "proto": bad, "name": "x", "port": 1}).to_utf8_buffer())
+		udp.put_packet(JSON.stringify({"app": Net.APP_ID, "proto": Net.PROTO, "name": "x", "port": bad}).to_utf8_buffer())
+	udp.put_packet(JSON.stringify({"app": Net.APP_ID, "proto": Net.PROTO, "name": "Good", "port": 47997}).to_utf8_buffer())
+	# One _process call must get through all of them.
+	for i in 3:
+		await process_frame
+	browser._receive_beacons()
+	var names: Array = browser.hosts().map(func(x): return x["name"])
+	_check("Good" in names and not "x" in names, "a good beacon behind bad ones is still heard")
+	browser.stop()
+	browser.queue_free()
