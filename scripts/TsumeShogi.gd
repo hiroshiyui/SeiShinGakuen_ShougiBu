@@ -51,6 +51,8 @@ var _sel_state: int = SelState.IDLE
 var _sel_from: Vector2i = Vector2i.ZERO
 var _sel_drop_kind: int = -1
 var _pending_move: Dictionary = {}
+# Running solver threads, joined if the screen closes under them.
+var _solvers: Array[Thread] = []
 
 func _ready() -> void:
 	if not ClassDB.class_exists("ShogiCore"):
@@ -367,17 +369,20 @@ func _play(m: Dictionary) -> void:
 	var epoch := _epoch
 	_busy = true
 	_plies_left -= 1
-	# Judge first (the solver looks at the position after the move), so
-	# the move lands with the right sound.
+	# Look at the position after the move first, so it lands with the
+	# right sound.
 	if not bool(_core.apply_move(m)):
 		_busy = false
 		_plies_left += 1
 		return
-	var verdict: Dictionary = _core.tsume_defense(_plies_left)
+	var cue := "checkmate" if bool(_core.is_checkmate()) else ("check" if bool(_core.is_check()) else "")
 	_core.undo_move()
-	var status := str(verdict["status"])
-	_apply(m, "checkmate" if status == "mate" else ("check" if status != "not_check" else ""))
-	match status:
+	_apply(m, cue)
+	var answer: Variant = await _solve(&"tsume_defense", _plies_left)
+	if epoch != _epoch or not is_inside_tree():
+		return
+	var verdict: Dictionary = answer
+	match str(verdict["status"]):
 		"mate":
 			_on_solved()
 		"continue":
@@ -390,13 +395,35 @@ func _play(m: Dictionary) -> void:
 			_status.text = "あと%d手で詰みます" % _plies_left
 			_busy = false
 		_:
-			_status.text = ("不正解：王手になっていません" if status == "not_check"
+			_status.text = ("不正解：王手になっていません" if str(verdict["status"]) == "not_check"
 				else "不正解：この手では詰みません")
 			_status.add_theme_color_override("font_color", Color(1, 0.55, 0.5, 1))
 			await get_tree().create_timer(RESET_DELAY_SEC).timeout
 			if epoch != _epoch or not is_inside_tree():
 				return
 			_restart_problem()
+
+# Runs a mate-solver query about the current position on a worker thread
+# (it can take a noticeable moment on a phone). The worker gets its own
+# ShogiCore, so the screen may keep using `_core`, or load another
+# problem, meanwhile. Callers compare `_epoch` afterwards.
+func _solve(method: StringName, plies: int) -> Variant:
+	var solver: Object = ClassDB.instantiate("ShogiCore")
+	solver.load_sfen(_core.to_sfen())
+	var worker := Thread.new()
+	_solvers.append(worker)
+	worker.start(Callable(solver, method).bind(plies))
+	while worker.is_alive():
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return null  # _exit_tree has joined it
+	_solvers.erase(worker)
+	return worker.wait_to_finish()
+
+func _exit_tree() -> void:
+	for worker in _solvers:
+		worker.wait_to_finish()
+	_solvers.clear()
 
 func _on_solved() -> void:
 	_solved = true
@@ -411,7 +438,12 @@ func _on_solved() -> void:
 func _on_hint() -> void:
 	if not _can_input():
 		return
-	var hint: Variant = _core.tsume_first_move(_plies_left)
+	var epoch := _epoch
+	_busy = true
+	var hint: Variant = await _solve(&"tsume_first_move", _plies_left)
+	if epoch != _epoch or not is_inside_tree():
+		return
+	_busy = false
 	if hint == null:
 		_status.text = "この局面からは詰みません。やり直してください"
 		return
