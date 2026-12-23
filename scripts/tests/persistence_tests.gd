@@ -41,6 +41,8 @@ func _initialize() -> void:
 		_test_atomic_copy_no_tmp_leak)
 	_run("atomic copy preserves byte content",
 		_test_atomic_copy_byte_for_byte)
+	_run("write_file replaces a file whole and fails cleanly",
+		_test_write_file)
 	_run("atomic copy fails cleanly on missing source",
 		_test_atomic_copy_missing_source)
 	_run("model extraction re-runs when user:// copy is stale",
@@ -373,6 +375,21 @@ func _test_save_wrong_types() -> String:
 		return "bad mode should fall back to the default"
 	if not (saved["packed_log"] as PackedInt32Array).is_empty():
 		return "bad packed_log should load as empty"
+	return ""
+
+func _test_write_file() -> String:
+	var path := _DUMMY_DST
+	if _settings.write_file(path, "a longer first version".to_utf8_buffer()) != OK:
+		return "first write failed"
+	if _settings.write_file(path, "second".to_utf8_buffer()) != OK:
+		return "overwrite failed"
+	if FileAccess.get_file_as_string(path) != "second":
+		return "content not replaced"
+	if FileAccess.file_exists(path + ".tmp"):
+		return ".tmp left behind"
+	DirAccess.remove_absolute(path)
+	if _settings.write_file("user://no_such_dir/x.bin", "x".to_utf8_buffer()) == OK:
+		return "write into a missing directory reported OK"
 	return ""
 
 func _test_atomic_copy_missing_source() -> String:

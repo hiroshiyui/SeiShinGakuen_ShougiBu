@@ -386,9 +386,7 @@ func _save_prefs() -> void:
 	cfg.set_value("tsume", "plies", tsume_plies)
 	cfg.set_value("tsume", "solved", tsume_solved.keys())
 	cfg.set_value("records", "characters", character_records)
-	var err: int = cfg.save(PREFS_PATH)
-	if err != OK:
-		push_warning("save_prefs: ConfigFile.save returned %d" % err)
+	write_file(PREFS_PATH, cfg.encode_to_text().to_utf8_buffer())
 
 # Rank-kanji table — index by 1..9 to convert a board rank into its
 # 漢数字 form (``5 → "五"``). Indexed at 0 returns "" so the lookup is
@@ -476,9 +474,7 @@ func save_game(sfen: String, packed_log: PackedInt32Array = PackedInt32Array()) 
 	# survives "続きから". Falling back to SFEN-only is harmless — review
 	# just shows an empty kifu — so older saves keep loading.
 	cfg.set_value("game", "packed_log", packed_log)
-	var err: int = cfg.save(SAVE_PATH)
-	if err != OK:
-		push_warning("save_game: ConfigFile.save returned %d" % err)
+	write_file(SAVE_PATH, cfg.encode_to_text().to_utf8_buffer())
 
 # Returns {sfen, mode, level, character_id, packed_log} on success, or an
 # empty Dictionary on failure (corrupt / missing file). Older saves omit
@@ -552,23 +548,36 @@ func _needs_extract(src_path: String, dst_path: String) -> bool:
 # on `editor` builds and isn't exercisable from a desktop test).
 # Returns true on success.
 func _atomic_copy_resource(src_path: String, dst_path: String) -> bool:
-	var tmp_path: String = dst_path + ".tmp"
 	var src: FileAccess = FileAccess.open(src_path, FileAccess.READ)
 	if src == null:
 		push_error("atomic_copy: cannot open %s" % src_path)
 		return false
 	var bytes: PackedByteArray = src.get_buffer(src.get_length())
 	src.close()
-	var dst: FileAccess = FileAccess.open(tmp_path, FileAccess.WRITE)
-	if dst == null:
-		push_error("atomic_copy: cannot write %s" % tmp_path)
-		return false
-	dst.store_buffer(bytes)
-	dst.close()
-	var rename_err: int = DirAccess.rename_absolute(tmp_path, dst_path)
-	if rename_err != OK:
-		push_error("atomic_copy: rename %s -> %s failed (%d)" %
-			[tmp_path, dst_path, rename_err])
+	return write_file(dst_path, bytes) == OK
+
+# Writes `bytes` to <path>.tmp, checks they all arrived (a full disk only
+# shows up as a short file), then renames it over `path`. Whatever
+# happens, `path` holds either its old content or all of the new one.
+static func write_file(path: String, bytes: PackedByteArray) -> int:
+	var tmp_path := path + ".tmp"
+	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
+	if f == null:
+		var open_err := FileAccess.get_open_error()
+		push_warning("write_file: cannot open %s (%d)" % [tmp_path, open_err])
+		return open_err
+	var stored := f.store_buffer(bytes)
+	f.close()
+	var check := FileAccess.open(tmp_path, FileAccess.READ)
+	var complete := stored and check != null and check.get_length() == bytes.size()
+	if check != null:
+		check.close()
+	if not complete:
+		push_warning("write_file: %s is incomplete (storage full?)" % tmp_path)
 		DirAccess.remove_absolute(tmp_path)
-		return false
-	return true
+		return ERR_FILE_CANT_WRITE
+	var err := DirAccess.rename_absolute(tmp_path, path)
+	if err != OK:
+		push_warning("write_file: rename to %s failed (%d)" % [path, err])
+		DirAccess.remove_absolute(tmp_path)
+	return err

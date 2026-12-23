@@ -1964,13 +1964,8 @@ func _save_kif(filename: String, body: String) -> String:
 			globalized = ProjectSettings.globalize_path(path)
 		var dir_path := globalized.get_base_dir()
 		DirAccess.make_dir_recursive_absolute(dir_path)
-		var f := FileAccess.open(globalized, FileAccess.WRITE)
-		if f == null:
-			push_warning("save_kif: cannot open %s (err %d)" % [globalized, FileAccess.get_open_error()])
-			continue
-		f.store_string(body)
-		f.close()
-		return globalized
+		if Settings.write_file(globalized, body.to_utf8_buffer()) == OK:
+			return globalized
 	return ""
 
 # Condenses the game-over dialog text into the one-line 結果 header the
