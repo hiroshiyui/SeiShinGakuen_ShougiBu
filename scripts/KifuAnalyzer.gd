@@ -11,10 +11,12 @@ extends RefCounted
 const BAD_MOVE_THRESHOLD := 0.30
 const QUESTIONABLE_THRESHOLD := 0.15
 const GOOD_MOVE_THRESHOLD := 0.05
-# Per-ply MCTS budget. 128 keeps the whole-game pass under ~30s on a
-# mid-range phone while still giving the value head enough rollouts to
-# differentiate top moves.
-const PLAYOUTS := 128
+# Per-ply MCTS budget. Against 400-playout searches on 70 positions,
+# Bonanza v3 rated moves as well at 24-40 playouts as v2 did at 128. 32
+# takes ~2.4 s per move on a mid-range phone, a little less than v2 took.
+const PLAYOUTS := 32
+# Slower phones stop here instead, with a rougher rating.
+const TIME_LIMIT_MS := 3000
 const UNVISITED := -1.0
 
 # Match Rust kifu::piece_kanji + the FILE_DIGITS / RANK_KANJI tables so
@@ -42,7 +44,7 @@ static func analyze_ply(core: Object, packed: PackedInt32Array, n: int,
 		push_warning("analysis: apply_packed failed at ply %d" % n)
 		return {}
 	var stm_is_gote: bool = bool(core.side_to_move_gote())
-	var top: Array = core.suggest_moves_mcts(32, playouts, 0)
+	var top: Array = core.suggest_moves_mcts(32, playouts, TIME_LIMIT_MS)
 	if top.is_empty():
 		return {}
 	var best_q: float = float(top[0]["win_rate"])
@@ -75,7 +77,7 @@ static func _q_after_move(core: Object, packed: PackedInt32Array, n: int,
 	if not bool(core.apply_packed(packed.slice(0, n + 1))):
 		push_warning("analysis: apply_packed failed after ply %d" % n)
 		return 0.0
-	var replies: Array = core.suggest_moves_mcts(1, playouts, 0)
+	var replies: Array = core.suggest_moves_mcts(1, playouts, TIME_LIMIT_MS)
 	if replies.is_empty():
 		# The move ended the game. Mate (or 手詰まり) is a win for the
 		# mover, but the search also stops at 千日手: a draw, or a loss

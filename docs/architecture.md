@@ -293,7 +293,7 @@ header plus the move count to build its rows, so it never needs a
 closing line and ply parity.
 
 KifuReviewer additionally runs **MCTS analysis** on demand: for each
-ply, replay → `suggest_moves_mcts(top_k=32, playouts=128)` →
+ply, replay → `suggest_moves_mcts(top_k=32, playouts=32)` with a 3 s limit →
 extract the actual move's q from the search tree → compare against
 `top[0].q` → classify as 好手 / neutral / 疑問手 / 悪手 by the delta.
 The recommended move (`top[0]`) is rendered to a kifu string while

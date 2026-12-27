@@ -306,7 +306,7 @@ func _finish_analysis() -> void:
 		return
 	_analyses = result
 	_analyze_btn.text = "解析済"
-	# Running it again would only repeat the same ~30 s search.
+	# Running it again would only repeat the same search, minutes on a phone.
 	_analyze_btn.disabled = true
 	# Settle on the theme's idle gold so the button reads as "done".
 	_analyze_btn.remove_theme_color_override("font_color")
