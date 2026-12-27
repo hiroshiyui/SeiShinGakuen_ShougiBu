@@ -38,7 +38,7 @@ func _initialize() -> void:
 			print("checkmate at ply %d" % (i + 1))
 			break
 
-	var kif: String = String(core.to_kif("先手AI(Lv.4)", "後手AI(Lv.4)", "2026/04/28 23:00:00"))
+	var kif: String = String(core.to_kif("先手AI(Lv.4)", "後手AI(Lv.4)", "2026/04/28 23:00:00", "", ""))
 	var out_path := "user://sample_game.kif"
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
 	if f == null:
