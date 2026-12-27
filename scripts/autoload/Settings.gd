@@ -19,11 +19,10 @@ const MAX_LEVEL := 8
 # temperature decays from loose at Lv1 to greedy at Lv8 so weaker
 # levels make plausible-looking mistakes instead of random ones.
 #
-# Budgets are sized for Bonanza v2 (10×128 residual net, ~5 ms per
-# forward pass on desktop, several times that on arm64). The v1 ladder
-# topped out at 2048 playouts; v2 is ~8× more expensive per playout but
-# beat v1 208–0 at equal budgets, so the ladder was cut to keep Lv 8
-# inside a few seconds per move while still being far stronger overall.
+# Budgets are sized for Bonanza v3 (15×192 residual net, ~17 ms per
+# forward pass on desktop, ~65 ms on a mid-range phone). v3 costs ~3.2×
+# as much per playout as v2, so Lv 4-7 were cut to stay under ~9 s per
+# move there. Slower phones stop at CharacterProfile.time_limit_ms().
 # The floor was raised (Lv1 8→32 playouts, temperature capped at 1.2)
 # because 8 playouts at temperature 2.0 is close to picking a random
 # legal move, which reads as broken rather than beginner-like.
@@ -32,10 +31,10 @@ const LEVEL_PARAMS := [
 	{playouts = 32,   temperature = 1.2},  # Lv 1
 	{playouts = 48,   temperature = 1.0},  # Lv 2
 	{playouts = 64,   temperature = 0.8},  # Lv 3
-	{playouts = 96,   temperature = 0.6},  # Lv 4
-	{playouts = 128,  temperature = 0.4},  # Lv 5
-	{playouts = 160,  temperature = 0.2},  # Lv 6
-	{playouts = 192,  temperature = 0.1},  # Lv 7
+	{playouts = 80,   temperature = 0.6},  # Lv 4
+	{playouts = 96,   temperature = 0.4},  # Lv 5
+	{playouts = 112,  temperature = 0.2},  # Lv 6
+	{playouts = 128,  temperature = 0.1},  # Lv 7
 	{playouts = 256,  temperature = 0.0},  # Lv 8
 ]
 
@@ -57,7 +56,9 @@ func clamp_level(lvl: int) -> int:
 	return clampi(lvl, MIN_LEVEL, MAX_LEVEL)
 
 func level_params(lvl: int) -> Dictionary:
-	return LEVEL_PARAMS[clamp_level(lvl)]
+	var params: Dictionary = LEVEL_PARAMS[clamp_level(lvl)].duplicate()
+	params["time_limit_ms"] = CharacterProfile.time_limit_ms(clamp_level(lvl))
+	return params
 
 # Dials for the AI's next move: the selected character's weighted mood
 # roll, or the fixed ladder entry when no character is selected.
@@ -523,10 +524,10 @@ func model_absolute_path() -> String:
 
 # True when the user:// copy is missing or stale. "Stale" is decided
 # by byte length: an app update that ships a different model under the
-# same filename (v1 1.3 MB → v2 12 MB) must not keep serving the old
+# same filename (v2 12 MB → v3 20 MB) must not keep serving the old
 # extracted copy forever. Length is cheap and sufficient — two
 # different trained networks with identical ONNX byte length is not a
-# case worth hashing 12 MB on every launch for.
+# case worth hashing 20 MB on every launch for.
 func _needs_extract(src_path: String, dst_path: String) -> bool:
 	if not FileAccess.file_exists(dst_path):
 		return true

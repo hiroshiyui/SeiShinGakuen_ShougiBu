@@ -18,6 +18,7 @@ mod parity_tests;
 mod tests;
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use godot::prelude::*;
 
@@ -456,9 +457,10 @@ impl ShogiCore {
     /// moves sorted by visit count. Each dict has the same fields as
     /// `legal_moves_from` plus `visits` (i64) and `win_rate` (f64, 0..1 from
     /// the current player's perspective — search-backed, not policy-only).
+    /// `time_limit_ms` works as in `think_sampled`.
     /// Blocks for the duration of the search — call from a Godot `Thread`.
     #[func]
-    fn suggest_moves_mcts(&mut self, top_k: i64, playouts: i64) -> Array<VarDictionary> {
+    fn suggest_moves_mcts(&mut self, top_k: i64, playouts: i64, time_limit_ms: i64) -> Array<VarDictionary> {
         let Some(nn) = self.nn.as_ref() else {
             godot_warn!("suggest_moves_mcts called before load_model");
             return Array::new();
@@ -468,7 +470,7 @@ impl ShogiCore {
         let mut searcher = Searcher::new(nn);
         // Temperature is irrelevant for suggestions — we only consume the
         // populated tree, not the sampled move.
-        let _ = searcher.sample_move(&mut self.board, n, 0.0);
+        let _ = searcher.sample_move(&mut self.board, n, 0.0, time_limit(time_limit_ms));
         let mut out = Array::new();
         for (mv, visits, q) in searcher.top_k_root_children(k) {
             let mut d = move_to_dict(mv);
@@ -488,7 +490,7 @@ impl ShogiCore {
     /// GDScript is expected to call it from a `Thread` to avoid UI stalls.
     #[func]
     fn think_best_move(&mut self, playouts: i64) -> Variant {
-        self.think_sampled(playouts, 0.0)
+        self.think_sampled(playouts, 0.0, 0)
     }
 
     /// Load the opening book from a JSON string. Small file (~few KB)
@@ -529,10 +531,12 @@ impl ShogiCore {
 
     /// MCTS with visit-count sampling. `temperature == 0.0` is greedy
     /// (most-visited root move); larger values flatten the
-    /// distribution for weaker / more varied play. Blocks for the duration
+    /// distribution for weaker / more varied play. The search stops at
+    /// `playouts` or after `time_limit_ms`, whichever comes first (0 = no
+    /// time limit). Blocks for the duration
     /// of the search — call from a Godot `Thread`.
     #[func]
-    fn think_sampled(&mut self, playouts: i64, temperature: f64) -> Variant {
+    fn think_sampled(&mut self, playouts: i64, temperature: f64, time_limit_ms: i64) -> Variant {
         let Some(nn) = self.nn.as_ref() else {
             godot_warn!("think_sampled called before load_model");
             return Variant::nil();
@@ -540,7 +544,7 @@ impl ShogiCore {
         let n = playouts.max(1) as u32;
         let t = temperature.max(0.0) as f32;
         let mut searcher = Searcher::new(nn);
-        let picked = searcher.sample_move(&mut self.board, n, t);
+        let picked = searcher.sample_move(&mut self.board, n, t, time_limit(time_limit_ms));
         self.last_think_win_rate = picked
             .and_then(|m| searcher.root_child_q(m))
             .map(|q| ((q + 1.0) / 2.0).clamp(0.0, 1.0) as f64)
@@ -692,4 +696,9 @@ fn board_square(file: i64, rank: i64) -> Option<Square> {
 
 fn kind_from_i64(kind: i64) -> Option<Kind> {
     Kind::from_u8(u8::try_from(kind).ok()?)
+}
+
+/// Search time limit from GDScript; zero or less means none.
+fn time_limit(ms: i64) -> Option<Duration> {
+    (ms > 0).then(|| Duration::from_millis(ms as u64))
 }

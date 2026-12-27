@@ -19,7 +19,7 @@ moods = Array[Dictionary]([{
 "temperature": 0.5,
 "weight": 0.25
 }, {
-"playouts": 160,
+"playouts": 128,
 "temperature": 0.0,
 "weight": 0.1
 }])

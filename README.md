@@ -273,7 +273,7 @@ Android 初期セットアップ（NDK の入手、キーストア生成、`expo
 
 `capture.wav`（駒を取る音）は第三者の音源ではなく、[`tools/gen_sounds.py`](./tools/gen_sounds.py) で合成した本プロジェクトの生成物（GPL-3.0-or-later）。
 
-AI モデル `models/bonanza.onnx`（Bonanza v2、10 ブロック × 128 フィルタ、約 12 MB）は姉妹プロジェクト
+AI モデル `models/bonanza.onnx`（Bonanza v3、15 ブロック × 192 フィルタ、約 20 MB）は姉妹プロジェクト
 [ShogiDojo](https://github.com/hiroshiyui/ShogiDojo/)（GPL-3.0-or-later）で学習したもので、本リポジトリと同じ
 GPL-3.0-or-later で配布する。学習方式は、ShogiDojo が扱う方式のうち本プロジェクトが優先して採用する
 Bonanza 方式で、AlphaZero 方式の自己対局は使っていない。学習データは [shogi-server](https://github.com/shogi-server/shogi-server) プロジェクトが

@@ -788,7 +788,7 @@ func _maybe_start_ai_turn() -> void:
 	_history_btn.disabled = true
 	var playouts: int = int(params["playouts"])
 	_think_thread = Thread.new()
-	_think_thread.start(_run_ai_think.bind(playouts, temperature))
+	_think_thread.start(_run_ai_think.bind(playouts, temperature, int(params["time_limit_ms"])))
 
 # Same natural-pause delay the MCTS path uses so a book-driven move
 # doesn't snap onto the board instantly while the human is still
@@ -804,8 +804,8 @@ func _run_book_move_with_pause(mv: Dictionary) -> void:
 	if not _game_over:
 		_set_opponent_expression("neutral")
 
-func _run_ai_think(playouts: int, temperature: float) -> Variant:
-	return _core.think_sampled(playouts, temperature)
+func _run_ai_think(playouts: int, temperature: float, time_limit_ms: int) -> Variant:
+	return _core.think_sampled(playouts, temperature, time_limit_ms)
 
 func _process(_delta: float) -> void:
 	if _speech_bubble.modulate.a > 0.0:
@@ -1710,12 +1710,12 @@ func _on_teacher_pressed() -> void:
 	_teacher_btn.disabled = true
 	_history_btn.disabled = true
 	_jishogi_btn.visible = false
-	var playouts: int = int(Settings.ai_base_dials()["playouts"])
+	var dials: Dictionary = Settings.ai_base_dials()
 	_teacher_thread = Thread.new()
-	_teacher_thread.start(_run_teacher_think.bind(playouts))
+	_teacher_thread.start(_run_teacher_think.bind(int(dials["playouts"]), int(dials["time_limit_ms"])))
 
-func _run_teacher_think(playouts: int) -> Variant:
-	return _core.suggest_moves_mcts(3, playouts)
+func _run_teacher_think(playouts: int, time_limit_ms: int) -> Variant:
+	return _core.suggest_moves_mcts(3, playouts, time_limit_ms)
 
 func _finish_teacher_think() -> void:
 	var result: Variant = _teacher_thread.wait_to_finish()

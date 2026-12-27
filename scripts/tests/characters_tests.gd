@@ -27,6 +27,7 @@ func _initialize() -> void:
 	_run("each level 1..8 has exactly one character", _test_levels_unique)
 	_run("every profile has non-empty id and display_name", _test_required_fields)
 	_run("playouts > 0 and temperature in [0, 2]", _test_strength_dials)
+	_run("levels search deeper and longer than the one below", _test_level_order)
 	_run("moods well-formed and roll_dials stays in range", _test_moods)
 	_run("portrait_dir points at an existing directory", _test_portrait_dirs)
 	_run("every character ships all six expression portraits", _test_expression_portraits)
@@ -110,6 +111,25 @@ func _test_strength_dials() -> String:
 			return "%s: temperature=%.2f outside [0, 2]" % [c.id, c.temperature]
 	return ""
 
+func _test_level_order() -> String:
+	var by_level := {}
+	for c in _settings.list_characters():
+		by_level[c.level] = c.base_dials()
+	for lvl in range(1, 9):
+		if not by_level.has(lvl):
+			return "no character at level %d" % lvl
+		if by_level[lvl] != _settings.level_params(lvl):
+			return "level %d: profile and LEVEL_PARAMS differ" % lvl
+		if lvl == 1:
+			continue
+		var below: Dictionary = by_level[lvl - 1]
+		var here: Dictionary = by_level[lvl]
+		if here["playouts"] <= below["playouts"] or here["time_limit_ms"] <= below["time_limit_ms"]:
+			return "level %d does not search more than level %d" % [lvl, lvl - 1]
+		if here["temperature"] >= below["temperature"]:
+			return "level %d is not less random than level %d" % [lvl, lvl - 1]
+	return ""
+
 func _test_moods() -> String:
 	for c in _settings.list_characters():
 		for m in c.moods:
@@ -119,8 +139,8 @@ func _test_moods() -> String:
 				return "%s: mood weight must be > 0" % c.id
 			if int(m.get("playouts", c.playouts)) <= 0:
 				return "%s: mood playouts <= 0" % c.id
-			if int(m.get("playouts", c.playouts)) > 256:
-				return "%s: mood playouts > 256 (too slow on arm64)" % c.id
+			if int(m.get("playouts", c.playouts)) > 128:
+				return "%s: mood playouts > 128 (too slow on arm64)" % c.id
 			var t := float(m.get("temperature", c.temperature))
 			if t < 0.0 or t > 2.0:
 				return "%s: mood temperature %.2f outside [0, 2]" % [c.id, t]

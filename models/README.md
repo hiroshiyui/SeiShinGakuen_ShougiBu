@@ -6,9 +6,9 @@ Rust GDExtension (`native/shogi_core`, via tract) loads it at runtime.
 
 | | |
 |---|---|
-| Architecture | Residual policy + value net, 10 blocks × 128 filters ("Bonanza v2"); same network shape as ShogiDojo's AlphaZero paradigm |
+| Architecture | Residual policy + value net, 15 blocks × 192 filters ("Bonanza v3"); same network shape as ShogiDojo's AlphaZero paradigm |
 | Input / output | 45-plane position encoding → 139-plane move policy + scalar value |
-| Format | ONNX, ~12 MB, exported from PyTorch |
+| Format | ONNX, ~20 MB, exported from PyTorch; weights stored in half precision (float16) and cast back to float32 on load, so inputs and outputs stay float32 |
 | Training | Bonanza-method supervised learning (policy cross-entropy against the move played, value MSE against the game result); no self-play |
 | Training code | [ShogiDojo](https://github.com/hiroshiyui/ShogiDojo) (`train_bonanza.py`, GPL-3.0-or-later), by the same author |
 | Training data | Floodgate game records (shogi-server "wdoor" CSA archives, `wdoor2011` – `wdoor2026`), published by the [shogi-server project](https://github.com/shogi-server/shogi-server) — release [2026-04-10](https://github.com/shogi-server/shogi-server/releases/tag/2026-04-10) |

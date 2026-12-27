@@ -143,7 +143,7 @@ item_rect_changed.connect(func():
 - `libshogi_core.so` (Rust + tract, stripped) — 14 MB raw.
 - AI-generated artwork (backgrounds, character portraits, app icon) —
   combined a few MB once Godot imports them to compressed textures.
-- ONNX model — 12 MB (Bonanza v2; v1 was 1.3 MB).
+- ONNX model — 20 MB (Bonanza v3, half precision; v2 was 12 MB).
 - Vendored Japanese fonts (subset) — Fude Goshirae 175 KB +
   Noto Serif JP Medium/Bold ~290 KB each + M PLUS 2 ~94 KB +
   Mochiy Pop One (title / headings) ~113 KB.

@@ -1,9 +1,10 @@
 //! ONNX inference via `tract` (pure-Rust, no C++ runtime dep).
 //!
-//! The Bonanza network is small (v2: 10×128 residual, ~12 MB) and tract
-//! handles its ops natively, so we trade a bit of inference throughput for
-//! zero shared-library plumbing on Android. Session load time is ~25 ms on
-//! desktop; per-call forward-pass on an idle CPU is ~5 ms (v1 was ~0.7 ms).
+//! The Bonanza network is small (v3: 15×192 residual, ~20 MB with weights
+//! stored as float16 and cast to float32 on load) and tract handles its ops
+//! natively, so we trade a bit of inference throughput for zero
+//! shared-library plumbing on Android. Session load time is ~80 ms on
+//! desktop; per-call forward-pass on an idle CPU is ~17 ms (v2 was ~5 ms).
 
 use std::path::Path;
 

@@ -73,6 +73,31 @@ roughly half of all moves were ones the search never examined. They now
 weigh 0, as this decision intended. The dials above were tuned against
 the old behaviour, so the weak tiers play stronger until re-tuned.
 
+Amended 2026-12-28: the model is now Bonanza v3, which costs ~3.2× as
+much per playout as v2 (~65 ms against ~20 ms on a Nokia G50). In the
+shipped engine v3 beat v2 28–10 at 256 playouts each, but lost 11–31
+(2 draws) at 80 against 256, i.e. at equal thinking time. The dials and
+the cap in the table above are superseded:
+
+| Lv | Baseline | Moods | Time limit |
+|---|---|---|---|
+| 1 | 32 / 1.2 | 65% 32/1.2, 25% 64/0.5, 10% 128/0.0 | 3 s |
+| 2 | 48 / 1.0 | 60% 48/1.0, 30% 96/0.4, 10% 128/0.0 | 4 s |
+| 3 | 64 / 0.8 | 60% 64/0.8, 30% 128/0.3, 10% 128/0.0 | 5 s |
+| 4 | 80 / 0.6 | 65% 80/0.6, 25% 128/0.2, 10% 128/0.0 | 6 s |
+| 5 | 96 / 0.4 | 70% 96/0.4, 30% 128/0.0 | 7 s |
+| 6 | 112 / 0.2 | 75% 112/0.2, 25% 128/0.0 | 8 s |
+| 7 | 128 / 0.1 | none | 9 s |
+| 8 | 256 / 0.0 | none | 10 s |
+
+The search stops at the playouts or the time limit, whichever comes
+first; a mood that searches deeper than the baseline gets 9 s. Devices
+differ too much in speed for playouts alone to bound the wait. The limit
+rises with the level, rather than being one value for all, so that the
+order of the levels survives on phones too slow to finish the playouts.
+`think_sampled` and `suggest_moves_mcts` take the limit in milliseconds
+(0 = none). On the G50, Lv 8 stops at about 150 playouts.
+
 **Makes easy:**
 
 - Tuning feel per character is a `.tres` edit, no code change. The

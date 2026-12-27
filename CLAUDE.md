@@ -38,7 +38,7 @@ Decisions with rationale: [`docs/adr/`](./docs/adr/).
 ## External dependencies
 
 - **Godot engine:** `~/.local/bin/Godot_v4.7.2-stable_linux.x86_64`.
-- **AI model:** `models/bonanza.onnx` (12 MB, Bonanza v2 10×128). Bonanza
+- **AI model:** `models/bonanza.onnx` (20 MB, Bonanza v3 15×192). Bonanza
   (supervised learning from game records) is the preferred paradigm and
   model; don't describe the AI as AlphaZero-style. On Android,
   `Settings.model_absolute_path()` extracts it from the APK asset dir

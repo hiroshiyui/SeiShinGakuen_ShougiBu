@@ -42,7 +42,7 @@ static func analyze_ply(core: Object, packed: PackedInt32Array, n: int,
 		push_warning("analysis: apply_packed failed at ply %d" % n)
 		return {}
 	var stm_is_gote: bool = bool(core.side_to_move_gote())
-	var top: Array = core.suggest_moves_mcts(32, playouts)
+	var top: Array = core.suggest_moves_mcts(32, playouts, 0)
 	if top.is_empty():
 		return {}
 	var best_q: float = float(top[0]["win_rate"])
@@ -75,7 +75,7 @@ static func _q_after_move(core: Object, packed: PackedInt32Array, n: int,
 	if not bool(core.apply_packed(packed.slice(0, n + 1))):
 		push_warning("analysis: apply_packed failed after ply %d" % n)
 		return 0.0
-	var replies: Array = core.suggest_moves_mcts(1, playouts)
+	var replies: Array = core.suggest_moves_mcts(1, playouts, 0)
 	if replies.is_empty():
 		# The move ended the game. Mate (or 手詰まり) is a win for the
 		# mover, but the search also stops at 千日手: a draw, or a loss

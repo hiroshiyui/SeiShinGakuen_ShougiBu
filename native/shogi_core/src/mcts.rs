@@ -8,6 +8,8 @@
 //! The tree is stored as an arena (`Vec<Node>` + `usize` indices) to sidestep
 //! borrow-checker pain with recursive tree mutation.
 
+use std::time::{Duration, Instant};
+
 use rand::RngExt;
 
 use crate::board::Board;
@@ -61,18 +63,27 @@ impl<'a> Searcher<'a> {
     /// `1/temperature`. `temperature == 0.0` → greedy (most-visited).
     /// Higher τ flattens the distribution; τ=1 is proportional to visits.
     /// Gives weaker characters plausible-looking mistakes without retraining.
+    ///
+    /// `time_limit` ends the search early on slow devices. It is checked
+    /// between playouts, and at least one playout always runs, so there is
+    /// a visited move to pick.
     pub fn sample_move(
         &mut self,
         board: &mut Board,
         n_playouts: u32,
         temperature: f32,
+        time_limit: Option<Duration>,
     ) -> Option<Move> {
+        let started = Instant::now();
         // Expand root first so Dirichlet noise can be applied.
         self.ensure_expanded(0, board).ok()?;
         self.add_root_dirichlet_noise();
 
         for _ in 0..n_playouts {
             self.playout(board);
+            if time_limit.is_some_and(|limit| started.elapsed() >= limit) {
+                break;
+            }
         }
 
         let root = &self.nodes[0];
@@ -402,7 +413,26 @@ fn sample_standard_normal<R: RngExt + ?Sized>(rng: &mut R) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::sample_weight;
+    use std::path::Path;
+    use std::time::Duration;
+
+    use super::{Searcher, sample_weight};
+    use crate::nn::NeuralNet;
+    use crate::sfen::parse_sfen;
+
+    #[test]
+    fn time_limit_stops_the_search_but_still_gives_a_move() {
+        let model = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../models/bonanza.onnx");
+        let nn = NeuralNet::load(&model).expect("load model");
+        let mut board =
+            parse_sfen("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1").unwrap();
+        let mut limited = Searcher::new(&nn);
+        assert!(limited.sample_move(&mut board, 1_000_000, 0.0, Some(Duration::ZERO)).is_some());
+        assert_eq!(limited.nodes[0].n, 1);
+        let mut unlimited = Searcher::new(&nn);
+        assert!(unlimited.sample_move(&mut board, 3, 0.0, None).is_some());
+        assert_eq!(unlimited.nodes[0].n, 3);
+    }
 
     #[test]
     fn unvisited_moves_are_never_sampled() {

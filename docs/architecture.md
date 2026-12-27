@@ -86,7 +86,7 @@ is in service of them.
                          │  ONNX forward pass, single batch
 ┌────────────────────────┴────────────────────────────────────┐
 │ Model — Bonanza (tract-onnx)                                │
-│      models/bonanza.onnx (12 MB, v2 10×128)                 │
+│      models/bonanza.onnx (20 MB, v3 15×192)                 │
 │      Input (1, 45, 9, 9) → policy (1, 139, 9, 9) +          │
 │      value (1, 1)                                           │
 └─────────────────────────────────────────────────────────────┘
@@ -389,8 +389,10 @@ Test with `scripts/tests/net_tests.gd` (two sessions over loopback) and
   `Settings.LEVEL_PARAMS`. An optional `moods` array of
   `{weight, playouts, temperature}` is rolled per AI move so a weak
   character can occasionally play a sharp move — see ADR-0011.
-  Keep playouts at or below 256; that is already a few seconds per
-  move on arm64 with Bonanza v2.
+  Bonanza v3 takes ~65 ms per playout on a mid-range phone (Nokia
+  G50), so keep moods at or below 128 playouts. The search also stops
+  at `CharacterProfile.time_limit_ms()`, level + 2 seconds (9 s for a
+  mood that searches deeper than the baseline).
   Drop portraits in the character's `portrait_dir` keyed by expression
   name: `neutral.webp` is required; `thinking` / `happy` / `worried` /
   `victory` / `defeat` fall back to neutral when missing, though

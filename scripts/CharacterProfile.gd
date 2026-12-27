@@ -21,9 +21,9 @@ extends Resource
 @export_range(1, 8) var level: int = 1
 
 # MCTS strength dials (the character's baseline).
-#   playouts    — search budget per move. Sized for Bonanza v2; 256 is
-#                 already a few seconds per move on arm64, so keep it
-#                 there or below.
+#   playouts    — search budget per move. Sized for Bonanza v3, which
+#                 takes ~65 ms per playout on a mid-range phone. Slow
+#                 phones stop earlier, at time_limit_ms() below.
 #   temperature — 0.0 greedy (strongest), ~0.5 occasional slips,
 #                 >= 1.0 frequent mistakes.
 @export_range(16, 4096, 16) var playouts: int = 128
@@ -37,8 +37,18 @@ extends Resource
 # back to the baseline value for that key.
 @export var moods: Array[Dictionary] = []
 
+# Longest a mood that searches deeper than the baseline may think.
+const SHARP_MOOD_LIMIT_MS := 9000
+
+# Longest a level may think per move: level + 2 seconds. It grows with the
+# level so that on a phone too slow to finish the playouts, a higher level
+# still searches more than the one below it.
+static func time_limit_ms(lvl: int) -> int:
+	return (lvl + 2) * 1000
+
 # Dials for the next AI move: a weighted roll over `moods`, or the
-# baseline when there are none. Always returns {playouts, temperature}.
+# baseline when there are none. Always returns
+# {playouts, temperature, time_limit_ms}.
 func roll_dials() -> Dictionary:
 	var base := base_dials()
 	if moods.is_empty():
@@ -56,12 +66,21 @@ func roll_dials() -> Dictionary:
 	return _mood_dials(moods[moods.size() - 1], base)
 
 func base_dials() -> Dictionary:
-	return {playouts = playouts, temperature = temperature}
+	return {
+		playouts = playouts,
+		temperature = temperature,
+		time_limit_ms = time_limit_ms(level),
+	}
 
 func _mood_dials(m: Dictionary, base: Dictionary) -> Dictionary:
+	var mood_playouts := maxi(1, int(m.get("playouts", base["playouts"])))
+	var limit := int(base["time_limit_ms"])
+	if mood_playouts > int(base["playouts"]):
+		limit = maxi(limit, SHARP_MOOD_LIMIT_MS)
 	return {
-		playouts = maxi(1, int(m.get("playouts", base["playouts"]))),
+		playouts = mood_playouts,
 		temperature = maxf(0.0, float(m.get("temperature", base["temperature"]))),
+		time_limit_ms = limit,
 	}
 
 # Shown in the picker next to the portrait (初級 / 中級 / 上級 / 師範).
