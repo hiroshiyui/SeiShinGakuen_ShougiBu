@@ -15,6 +15,10 @@ const HandViewScript := preload("res://scripts/game/HandView.gd")
 @onready var _history_dialog: Control = %MoveHistoryDialog
 @onready var _promo_dialog: ConfirmationDialog = %PromotionDialog
 @onready var _gameover_dialog: AcceptDialog = %GameOverDialog
+# For the debug link: emitted before the AI starts on its reply, while
+# _core is still free to be asked about the position.
+signal move_applied(m: Dictionary, by_ai: bool)
+
 var _gameover_text: String = ""
 # KIF closing line for the finished game ("" while in progress → 中断).
 var _gameover_terminator: String = ""
@@ -289,7 +293,18 @@ func _ready() -> void:
 		_show_ai_load_error.call_deferred()
 	if _lan:
 		NetSession.resume_messages()
+	_add_debug_link()
 	_maybe_start_ai_turn()
+
+# Developer helper; never active in a release build (docs/usi-engine.md).
+func _add_debug_link() -> void:
+	if not OS.is_debug_build():
+		return
+	var link_script := preload("res://scripts/debug/DebugLink.gd")
+	if link_script.enabled():
+		var link := link_script.new()
+		add_child(link)
+		link.setup(self)
 
 # Board is a square sized to fit within the Layout. The Layout itself is
 # inset LAYOUT_H px on each side (from _apply_safe_area's EXTRA_H). Board
@@ -1087,6 +1102,7 @@ func _commit_move(m: Dictionary) -> void:
 		return
 	if lan_usi != "":
 		NetSession.send_move(lan_usi)
+	move_applied.emit(m, mover_is_ai)
 	
 	# Sound Logic
 	var sm = get_node_or_null("/root/SoundManager")

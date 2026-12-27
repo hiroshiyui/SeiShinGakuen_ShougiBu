@@ -120,6 +120,14 @@ cargo test --manifest-path native/shogi_core/Cargo.toml
  --output-dir ../../native/bin/android build --release)
 ```
 
+USI engine for desktop GUIs and engine matches (dev tool, not shipped;
+reuses `shogi_core/src` via `#[path]`) — see
+[`docs/usi-engine.md`](./docs/usi-engine.md):
+
+```bash
+cargo build --release --manifest-path native/usi_engine/Cargo.toml
+```
+
 Font subsets (re-run after touching UI strings):
 
 ```bash

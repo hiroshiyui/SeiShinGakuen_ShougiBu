@@ -1,0 +1,22 @@
+# USI engine for desktop Shogi GUIs and engine matches. A development tool:
+# not part of the app, the APK or the AppImage. A separate crate, because a
+# second crate type on shogi_core would switch off LTO for the shipped library.
+[package]
+name = "usi_engine"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "seishin_usi"
+path = "src/main.rs"
+
+[dependencies]
+tract-onnx = "0.23"
+rand = "0.10"
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

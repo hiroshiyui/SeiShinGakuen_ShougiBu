@@ -245,6 +245,7 @@ Android 初期セットアップ（NDK の入手、キーストア生成、`expo
 - [`docs/architecture.md`](./docs/architecture.md) — レイヤー構成と各部品の役割。
 - [`docs/android-build.md`](./docs/android-build.md) — Android ビルド手順。
 - [`docs/linux-build.md`](./docs/linux-build.md) — Linux AppImage のビルド手順と落とし穴。
+- [`docs/usi-engine.md`](./docs/usi-engine.md) — PC の将棋ソフトからこの AI と対局するための USI エンジン（開発用、アプリには含まれない）。
 - [`docs/distribution.md`](./docs/distribution.md) — 配布チャネル一覧と itch.io 用商品説明原稿。
 - [`docs/android-gotchas.md`](./docs/android-gotchas.md) — Android 固有の落とし穴。症状 → 原因 → 対処。
 - [`docs/adr/`](./docs/adr/) — アーキテクチャ意思決定記録（ADR）。

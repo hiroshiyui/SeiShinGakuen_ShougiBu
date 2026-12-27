@@ -8,6 +8,7 @@
 //! The tree is stored as an arena (`Vec<Node>` + `usize` indices) to sidestep
 //! borrow-checker pain with recursive tree mutation.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use rand::RngExt;
@@ -49,13 +50,28 @@ impl Node {
 pub struct Searcher<'a> {
     nodes: Vec<Node>,
     nn: &'a NeuralNet,
+    stop: Option<&'a AtomicBool>,
 }
 
 impl<'a> Searcher<'a> {
     pub fn new(nn: &'a NeuralNet) -> Self {
         let mut nodes = Vec::with_capacity(1024);
         nodes.push(Node::new());
-        Self { nodes, nn }
+        Self { nodes, nn, stop: None }
+    }
+
+    /// End the search early once `flag` is set from another thread. Like
+    /// the time limit, it is checked between playouts, after the first.
+    /// Used by the USI engine (`native/usi_engine`), not by the app.
+    #[allow(dead_code)]
+    pub fn stop_on(&mut self, flag: &'a AtomicBool) {
+        self.stop = Some(flag);
+    }
+
+    /// Playouts run so far. Used by the USI engine, not by the app.
+    #[allow(dead_code)]
+    pub fn playouts_done(&self) -> u32 {
+        self.nodes[0].n
     }
 
     /// Run `n_playouts` MCTS iterations from the current board state and
@@ -81,7 +97,9 @@ impl<'a> Searcher<'a> {
 
         for _ in 0..n_playouts {
             self.playout(board);
-            if time_limit.is_some_and(|limit| started.elapsed() >= limit) {
+            if time_limit.is_some_and(|limit| started.elapsed() >= limit)
+                || self.stop.is_some_and(|flag| flag.load(Ordering::Relaxed))
+            {
                 break;
             }
         }
@@ -414,6 +432,7 @@ fn sample_standard_normal<R: RngExt + ?Sized>(rng: &mut R) -> f32 {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+    use std::sync::atomic::AtomicBool;
     use std::time::Duration;
 
     use super::{Searcher, sample_weight};
@@ -429,6 +448,11 @@ mod tests {
         let mut limited = Searcher::new(&nn);
         assert!(limited.sample_move(&mut board, 1_000_000, 0.0, Some(Duration::ZERO)).is_some());
         assert_eq!(limited.nodes[0].n, 1);
+        let flag = AtomicBool::new(true);
+        let mut stopped = Searcher::new(&nn);
+        stopped.stop_on(&flag);
+        assert!(stopped.sample_move(&mut board, 1_000_000, 0.0, None).is_some());
+        assert_eq!(stopped.playouts_done(), 1);
         let mut unlimited = Searcher::new(&nn);
         assert!(unlimited.sample_move(&mut board, 3, 0.0, None).is_some());
         assert_eq!(unlimited.nodes[0].n, 3);

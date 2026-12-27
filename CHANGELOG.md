@@ -39,6 +39,12 @@ All notable changes to this project. Format follows
 - 依存ライブラリ serde_json を 1.0.157 に更新（RUSTSEC-2026-0649 /
   0650 / 0659）。
 
+### Tools
+- 開発用の USI エンジン `seishin_usi`（`native/usi_engine`）を追加。
+  PC の将棋ソフトからこのアプリの AI と対局できる。アプリには含まれない。
+- PC から USI の指し手で実機と対局する評価用ツール `tools/usi_match.py` と、
+  デバッグビルド専用の接続口を追加。リリースビルドでは動作しない。
+
 ### Docs
 - AI の説明を「AlphaZero 系」から「Bonanza 方式」に改めた。同梱モデルは
   棋譜からの教師あり学習によるもの。
