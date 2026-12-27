@@ -80,7 +80,7 @@ The existing README covers: tagline → screenshots → features → tech stack 
 - Preserve that structure.
 - Update the "Features" section in lockstep with code changes — it's currently the project's most authoritative description of behaviour for a casual reader.
 - The "Tech Stack" section names Godot 4.7.2 + Rust GDExtension + tract + bonanza.onnx. Keep the version numbers accurate.
-- Avoid over-promising AI strength. Lv 8 (256 playouts, the cap on arm64) is strong for casual players but won't beat a kyu-ranked human — describe it honestly.
+- Avoid over-promising AI strength. Lv 8 (bounded by thinking time, ~150 playouts on a mid-range phone) is strong for casual players but won't beat a kyu-ranked human — describe it honestly.
 
 ### ROADMAP.md
 

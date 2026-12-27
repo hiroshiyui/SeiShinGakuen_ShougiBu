@@ -23,7 +23,8 @@ extends Resource
 # MCTS strength dials (the character's baseline).
 #   playouts    — search budget per move. Sized for Bonanza v3, which
 #                 takes ~65 ms per playout on a mid-range phone. Slow
-#                 phones stop earlier, at time_limit_ms() below.
+#                 phones stop earlier, at time_limit_ms() below. Lv 8's
+#                 number is out of reach on purpose: only time stops it.
 #   temperature — 0.0 greedy (strongest), ~0.5 occasional slips,
 #                 >= 1.0 frequent mistakes.
 @export_range(16, 4096, 16) var playouts: int = 128

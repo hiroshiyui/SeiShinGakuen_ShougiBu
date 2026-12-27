@@ -392,7 +392,9 @@ Test with `scripts/tests/net_tests.gd` (two sessions over loopback) and
   Bonanza v3 takes ~65 ms per playout on a mid-range phone (Nokia
   G50), so keep moods at or below 128 playouts. The search also stops
   at `CharacterProfile.time_limit_ms()`, level + 2 seconds (9 s for a
-  mood that searches deeper than the baseline).
+  mood that searches deeper than the baseline), scaled by the player's
+  AI の考慮時間 setting (`Settings.THINK_TIMES`). `AiBenchmark.gd`
+  measures the device and recommends one of those settings.
   Drop portraits in the character's `portrait_dir` keyed by expression
   name: `neutral.webp` is required; `thinking` / `happy` / `worried` /
   `victory` / `defeat` fall back to neutral when missing, though

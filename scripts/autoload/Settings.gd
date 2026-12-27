@@ -35,7 +35,7 @@ const LEVEL_PARAMS := [
 	{playouts = 96,   temperature = 0.4},  # Lv 5
 	{playouts = 112,  temperature = 0.2},  # Lv 6
 	{playouts = 128,  temperature = 0.1},  # Lv 7
-	{playouts = 256,  temperature = 0.0},  # Lv 8
+	{playouts = 4096, temperature = 0.0},  # Lv 8, in practice bounded by time
 ]
 
 # Display names for each strength tier, shown on the main-title level
@@ -64,17 +64,64 @@ func level_params(lvl: int) -> Dictionary:
 # roll, or the fixed ladder entry when no character is selected.
 func ai_dials() -> Dictionary:
 	var profile := load_character(selected_character_id)
-	if profile != null:
-		return profile.roll_dials()
-	return level_params(ai_level)
+	return _apply_think_time(profile.roll_dials() if profile != null else level_params(ai_level))
 
 # The selected character's baseline (no mood roll) — for the teacher
 # hint search, which should be steady rather than moody.
 func ai_base_dials() -> Dictionary:
 	var profile := load_character(selected_character_id)
-	if profile != null:
-		return profile.base_dials()
-	return level_params(ai_level)
+	return _apply_think_time(profile.base_dials() if profile != null else level_params(ai_level))
+
+# --- AIの考慮時間 -----------------------------------------------------------
+
+# How long the AI may think, as a factor on every level's time limit. All
+# limits scale together so the levels keep their order. Lv 1-7 stop at
+# their own playouts once the device can finish them; only Lv 8 gets
+# stronger with more time or a faster device.
+const THINK_TIMES := [
+	{name = "はやい", factor = 0.5},
+	{name = "標準", factor = 1.0},
+	{name = "じっくり", factor = 2.0},
+	{name = "長考", factor = 3.0},
+]
+const THINK_TIME_DEFAULT := 1
+# Playouts at which Bonanza v3 clearly beat v2 in the match (28–10).
+const RECOMMENDED_PLAYOUTS := 256
+
+var think_time: int = THINK_TIME_DEFAULT  # index into THINK_TIMES
+# Result of the 性能を測る benchmark; 0 = not measured. Kept with the app
+# version, because an update may ship a slower or faster model.
+var ms_per_playout: float = 0.0
+
+func _apply_think_time(dials: Dictionary) -> Dictionary:
+	dials["time_limit_ms"] = int(int(dials["time_limit_ms"]) * float(THINK_TIMES[think_time]["factor"]))
+	return dials
+
+func set_think_time(idx: int) -> void:
+	if idx < 0 or idx >= THINK_TIMES.size() or idx == think_time:
+		return
+	think_time = idx
+	_save_prefs()
+
+func set_ms_per_playout(ms: float) -> void:
+	ms_per_playout = ms
+	_save_prefs()
+
+# Longest wait for Lv 8, the slowest level.
+static func longest_wait_ms(idx: int) -> int:
+	return int(CharacterProfile.time_limit_ms(MAX_LEVEL) * float(THINK_TIMES[idx]["factor"]))
+
+# Playouts Lv 8 reaches in that time at `ms` per playout.
+static func top_level_playouts(idx: int, ms: float) -> int:
+	return mini(int(LEVEL_PARAMS[MAX_LEVEL]["playouts"]), int(longest_wait_ms(idx) / ms))
+
+# The shortest thinking time in which Lv 8 reaches RECOMMENDED_PLAYOUTS;
+# the longest one on a device too slow for that.
+static func recommended_think_time(ms: float) -> int:
+	for i in THINK_TIMES.size():
+		if top_level_playouts(i, ms) >= RECOMMENDED_PLAYOUTS:
+			return i
+	return THINK_TIMES.size() - 1
 
 func level_name(lvl: int) -> String:
 	return LEVEL_NAMES[clamp_level(lvl)]
@@ -339,6 +386,15 @@ func _load_prefs() -> void:
 		teacher_side = side
 	selected_character_id = str(cfg.get_value("ai", "character_id", ""))
 	ai_level = clamp_level(_cfg_int(cfg, "ai", "level", ai_level))
+	think_time = _cfg_int(cfg, "ai", "think_time", THINK_TIME_DEFAULT)
+	if think_time < 0 or think_time >= THINK_TIMES.size():
+		think_time = THINK_TIME_DEFAULT
+	var ms: Variant = cfg.get_value("ai", "ms_per_playout", 0.0)
+	var measured_by: Variant = cfg.get_value("ai", "measured_by", "")
+	ms_per_playout = 0.0
+	if ms is float and is_finite(ms) and ms > 0.0 and measured_by is String \
+			and measured_by == _app_version():
+		ms_per_playout = ms
 	sound_enabled = _cfg_bool(cfg, "audio", "sound_enabled", true)
 	reduce_motion = _cfg_bool(cfg, "ui", "reduce_motion", false)
 	var aid: Variant = cfg.get_value("player", "avatar", "")
@@ -375,11 +431,17 @@ func _cfg_bool(cfg: ConfigFile, section: String, key: String, default: bool) -> 
 func _record_count(value: Variant) -> int:
 	return maxi(value, 0) if value is int else 0
 
+static func _app_version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", ""))
+
 func _save_prefs() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("ui", "teacher_side", teacher_side)
 	cfg.set_value("ai", "character_id", selected_character_id)
 	cfg.set_value("ai", "level", ai_level)
+	cfg.set_value("ai", "think_time", think_time)
+	cfg.set_value("ai", "ms_per_playout", ms_per_playout)
+	cfg.set_value("ai", "measured_by", _app_version())
 	cfg.set_value("audio", "sound_enabled", sound_enabled)
 	cfg.set_value("ui", "reduce_motion", reduce_motion)
 	cfg.set_value("player", "avatar", avatar_id)

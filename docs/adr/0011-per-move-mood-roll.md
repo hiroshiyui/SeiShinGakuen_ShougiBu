@@ -98,6 +98,20 @@ order of the levels survives on phones too slow to finish the playouts.
 `think_sampled` and `suggest_moves_mcts` take the limit in milliseconds
 (0 = none). On the G50, Lv 8 stops at about 150 playouts.
 
+Later the same day the player got a say in it: 設定 → AI の考慮時間
+scales every time limit by 0.5 (はやい), 1 (標準, the default),
+2 (じっくり) or 3 (長考). One factor for all levels keeps their order.
+Lv 1–7 keep their playouts, so a fast device doesn't make the weak
+characters strong. Lv 8's target went from 256 to 4096, which in
+practice means "as deep as the time allows"; v3's strength above 256
+playouts has not been measured.
+
+性能を測る (`scripts/AiBenchmark.gd`) times ~10 s of searches and
+recommends the shortest setting in which Lv 8 reaches 256 playouts, or
+長考 if none does. It only informs that choice: play itself is bounded
+by the clock, so a hot or busy phone still answers in time. The result
+is dropped when the app version changes, since the model may have too.
+
 **Makes easy:**
 
 - Tuning feel per character is a `.tres` edit, no code change. The

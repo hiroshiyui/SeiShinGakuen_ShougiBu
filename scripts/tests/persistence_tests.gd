@@ -37,6 +37,8 @@ func _initialize() -> void:
 		_test_sound_enabled_roundtrip)
 	_run("reduce_motion defaults to false and round-trips through prefs",
 		_test_reduce_motion_roundtrip)
+	_run("AI thinking time scales limits and round-trips through prefs",
+		_test_think_time)
 	_run("atomic copy writes destination, leaves no .tmp",
 		_test_atomic_copy_no_tmp_leak)
 	_run("atomic copy preserves byte content",
@@ -84,6 +86,7 @@ func _clean() -> void:
 
 func _test_save_load_roundtrip() -> String:
 	_settings.mode = _settings.Mode.H_VS_AI_GOTE
+	_settings.selected_character_id = ""
 	_settings.ai_level = 7
 	_settings.selected_character_id = "yoshida-sensei"
 	var sfen := "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1"
@@ -225,6 +228,38 @@ func _test_reduce_motion_roundtrip() -> String:
 	if fresh.reduce_motion != true:
 		return "reduce_motion did not survive prefs round-trip"
 	_settings.set_reduce_motion(false)
+	return ""
+
+func _test_think_time() -> String:
+	_settings.selected_character_id = ""
+	_settings.ai_level = 7
+	if _settings.ai_dials()["time_limit_ms"] != 9000:
+		return "standard time changed the Lv 7 limit"
+	_settings.set_think_time(0)
+	if _settings.ai_dials()["time_limit_ms"] != 4500 or _settings.ai_base_dials()["time_limit_ms"] != 4500:
+		return "fast time did not halve the Lv 7 limit"
+	_settings.set_think_time(99)
+	if _settings.think_time != 0:
+		return "out-of-range think time was accepted"
+	_settings.set_ms_per_playout(68.0)
+	var fresh := _SettingsScript.new()
+	fresh._set_storage_paths_for_test(_TEST_SAVE, _TEST_PREFS)
+	fresh._load_prefs()
+	if fresh.think_time != 0 or fresh.ms_per_playout != 68.0:
+		return "did not survive prefs round-trip"
+	_settings.set_think_time(_settings.THINK_TIME_DEFAULT)
+	# 17 ms: desktop, 68 ms: Nokia G50, 500 ms: too slow for any preset.
+	for c in [[17.0, 0], [68.0, 2], [500.0, 3]]:
+		if _settings.recommended_think_time(c[0]) != c[1]:
+			return "%s ms recommends %d" % [c[0], _settings.recommended_think_time(c[0])]
+	var f := FileAccess.open(_TEST_PREFS, FileAccess.WRITE)
+	f.store_string('[ai]\n\nthink_time=9\nms_per_playout=68.0\nmeasured_by="0.0.0"\n')
+	f.close()
+	fresh._load_prefs()
+	if fresh.think_time != _settings.THINK_TIME_DEFAULT:
+		return "out-of-range think time was loaded"
+	if fresh.ms_per_playout != 0.0:
+		return "kept a benchmark from another app version"
 	return ""
 
 # --- atomic resource copy -----------------------------------------------

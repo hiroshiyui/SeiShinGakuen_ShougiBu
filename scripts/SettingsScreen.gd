@@ -3,6 +3,10 @@ extends Control
 @onready var _sound: CheckButton = %SoundToggle
 @onready var _motion: CheckButton = %MotionToggle
 @onready var _teacher_side: OptionButton = %TeacherSideSelect
+@onready var _think_time: OptionButton = %ThinkTimeSelect
+@onready var _bench_btn: Button = %BenchmarkButton
+@onready var _bench_info: Label = %BenchmarkInfo
+@onready var _bench_dialog: ConfirmationDialog = %BenchmarkDialog
 @onready var _back: Button = %BackButton
 @onready var _avatar_pic: TextureRect = %AvatarPortrait
 @onready var _avatar_btn: Button = %AvatarButton
@@ -29,6 +33,20 @@ func _ready() -> void:
 		_TEACHER_LEFT_ID if Settings.teacher_side == "left" else _TEACHER_RIGHT_ID))
 	_teacher_side.item_selected.connect(_on_teacher_side_changed)
 
+	BackGuard.watch(_think_time)
+	_think_time.clear()
+	for i in Settings.THINK_TIMES.size():
+		_think_time.add_item("%s（最長 %d 秒）" % [
+			Settings.THINK_TIMES[i]["name"], Settings.longest_wait_ms(i) / 1000], i)
+	_think_time.select(Settings.think_time)
+	_think_time.item_selected.connect(func(idx: int) -> void:
+		Settings.set_think_time(idx)
+		_refresh_bench_info())
+	ModalBlur.attach(_bench_dialog)
+	_bench_dialog.confirmed.connect(_on_recommendation_accepted)
+	_bench_btn.pressed.connect(_on_benchmark_pressed)
+	_refresh_bench_info()
+
 	_avatar_pic.texture = RoundedPortrait.thumbnail(Settings.avatar_path(Settings.avatar_id), 192)
 	_avatar_btn.text = "変更" if Settings.avatar_id != "" else "選ぶ"
 	_avatar_btn.pressed.connect(func() -> void:
@@ -53,12 +71,64 @@ func _handle_back() -> void:
 	if _back_handled_frame == f:
 		return
 	_back_handled_frame = f
-	if BackGuard.swallows_back([_teacher_side]):
+	if BackGuard.swallows_back([_teacher_side, _think_time]):
 		return
 	_on_back()
 
 func _sync_switch_text(t: CheckButton, on: bool) -> void:
 	t.text = "オン" if on else "オフ"
+
+# --- AI benchmark (性能を測る) ----------------------------------------------
+
+var _bench := AiBenchmark.new()
+
+func _on_benchmark_pressed() -> void:
+	if _bench.is_started():
+		_bench.cancel()
+		_refresh_bench_info()
+		return
+	_bench.start(Settings.model_absolute_path())
+	_bench_btn.text = "中止"
+
+func _process(_delta: float) -> void:
+	if not _bench.is_started():
+		return
+	if _bench.is_running():
+		_bench_info.text = "計測中… %d%%" % int(_bench.progress() * 100.0)
+		return
+	var ms := _bench.finish()
+	if ms <= 0.0:
+		_refresh_bench_info()
+		_bench_info.text = "計測できませんでした。"
+		return
+	Settings.set_ms_per_playout(ms)
+	_refresh_bench_info()
+	var best: int = Settings.recommended_think_time(ms)
+	if best != Settings.think_time:
+		_bench_dialog.dialog_text = "この端末では「%s」（最長 %d 秒）が\nおすすめです。変更しますか？" % [
+			Settings.THINK_TIMES[best]["name"], Settings.longest_wait_ms(best) / 1000]
+		_bench_dialog.popup_centered()
+
+func _on_recommendation_accepted() -> void:
+	var best: int = Settings.recommended_think_time(Settings.ms_per_playout)
+	Settings.set_think_time(best)
+	_think_time.select(best)
+	_refresh_bench_info()
+
+func _refresh_bench_info() -> void:
+	if _bench.is_started():
+		return  # the progress text is showing
+	_bench_btn.text = "性能を測る"
+	var ms: float = Settings.ms_per_playout
+	if ms <= 0.0:
+		_bench_info.text = "約 10 秒で、この端末に合う時間を調べます。"
+		return
+	var best: int = Settings.recommended_think_time(ms)
+	_bench_info.text = "Lv 8 の読みの量：1 手に約 %d 回\nおすすめ：%s" % [
+		Settings.top_level_playouts(Settings.think_time, ms), Settings.THINK_TIMES[best]["name"]]
+
+func _exit_tree() -> void:
+	_bench.cancel()
 
 func _on_sound_toggled(pressed: bool) -> void:
 	Settings.set_sound_enabled(pressed)
