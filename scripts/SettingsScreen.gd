@@ -53,6 +53,9 @@ func _ready() -> void:
 		AvatarPicker.open("res://scenes/SettingsScreen.tscn"))
 
 	_back.pressed.connect(_on_back)
+	if Settings.start_benchmark:
+		Settings.start_benchmark = false
+		_on_benchmark_pressed()
 
 var _back_handled_frame: int = -1
 

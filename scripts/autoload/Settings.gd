@@ -93,6 +93,24 @@ var think_time: int = THINK_TIME_DEFAULT  # index into THINK_TIMES
 # version, because an update may ship a slower or faster model.
 var ms_per_playout: float = 0.0
 
+# True once the benchmark has been offered on picking a Lv 8 character
+# (accepting or declining both count).
+var benchmark_offered: bool = false
+# Set by CharacterPicker when the player accepts the offer; consumed once
+# by SettingsScreen, which then starts measuring right away.
+var start_benchmark: bool = false
+
+# Lv 8 is the one level whose strength depends on the device, so picking
+# it offers the benchmark, once, unless it has already been run.
+func should_offer_benchmark(lvl: int) -> bool:
+	return lvl == MAX_LEVEL and ms_per_playout <= 0.0 and not benchmark_offered
+
+func mark_benchmark_offered() -> void:
+	if benchmark_offered:
+		return
+	benchmark_offered = true
+	_save_prefs()
+
 func _apply_think_time(dials: Dictionary) -> Dictionary:
 	dials["time_limit_ms"] = int(int(dials["time_limit_ms"]) * float(THINK_TIMES[think_time]["factor"]))
 	return dials
@@ -389,6 +407,7 @@ func _load_prefs() -> void:
 	think_time = _cfg_int(cfg, "ai", "think_time", THINK_TIME_DEFAULT)
 	if think_time < 0 or think_time >= THINK_TIMES.size():
 		think_time = THINK_TIME_DEFAULT
+	benchmark_offered = _cfg_bool(cfg, "ai", "benchmark_offered", false)
 	var ms: Variant = cfg.get_value("ai", "ms_per_playout", 0.0)
 	var measured_by: Variant = cfg.get_value("ai", "measured_by", "")
 	ms_per_playout = 0.0
@@ -440,6 +459,7 @@ func _save_prefs() -> void:
 	cfg.set_value("ai", "character_id", selected_character_id)
 	cfg.set_value("ai", "level", ai_level)
 	cfg.set_value("ai", "think_time", think_time)
+	cfg.set_value("ai", "benchmark_offered", benchmark_offered)
 	cfg.set_value("ai", "ms_per_playout", ms_per_playout)
 	cfg.set_value("ai", "measured_by", _app_version())
 	cfg.set_value("audio", "sound_enabled", sound_enabled)

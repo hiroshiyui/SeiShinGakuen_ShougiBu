@@ -20,12 +20,22 @@ var _chars: Array[CharacterProfile] = []
 var _highlighted: int = -1
 var _card_buttons: Array[CharacterCard] = []
 var _card_group: ButtonGroup = ButtonGroup.new()
+# Offers the AI benchmark the first time a Lv 8 character is picked.
+var _bench_dialog: ConfirmationDialog
 
 func _ready() -> void:
 	_chars = Settings.list_characters()
 	_populate_grid()
 	_back_btn.pressed.connect(_on_back)
 	_confirm_btn.pressed.connect(_on_confirm)
+	_bench_dialog = ConfirmationDialog.new()
+	_bench_dialog.title = "考慮時間"
+	_bench_dialog.ok_button_text = "調べる"
+	_bench_dialog.cancel_button_text = "あとで"
+	_bench_dialog.confirmed.connect(_on_benchmark_accepted)
+	_bench_dialog.canceled.connect(_on_back)
+	add_child(_bench_dialog)
+	ModalBlur.attach(_bench_dialog)
 	_apply_safe_area()
 	get_tree().root.size_changed.connect(_apply_safe_area)
 	# Restore the previously-chosen card if any, else default to the
@@ -109,10 +119,24 @@ func _on_confirm() -> void:
 	if _highlighted < 0 or _highlighted >= _chars.size():
 		_on_back()
 		return
-	Settings.select_character(_chars[_highlighted])
+	var profile := _chars[_highlighted]
+	Settings.select_character(profile)
+	if Settings.should_offer_benchmark(profile.level):
+		Settings.mark_benchmark_offered()
+		_bench_dialog.dialog_text = ("%sは、端末が速いほど深く読みます。\n"
+			+ "この端末に合う考慮時間を調べますか？\n"
+			+ "約 10 秒で終わり、設定からいつでもできます。") % profile.display_name
+		_bench_dialog.popup_centered()
+		return
 	_back_btn.disabled = true
 	_confirm_btn.disabled = true
 	SceneTransition.go_to("res://scenes/MainMenu.tscn")
+
+func _on_benchmark_accepted() -> void:
+	_back_btn.disabled = true
+	_confirm_btn.disabled = true
+	Settings.start_benchmark = true
+	SceneTransition.go_to("res://scenes/SettingsScreen.tscn")
 
 func _on_back() -> void:
 	_back_btn.disabled = true

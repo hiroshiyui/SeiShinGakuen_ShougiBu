@@ -39,6 +39,8 @@ func _initialize() -> void:
 		_test_reduce_motion_roundtrip)
 	_run("AI thinking time scales limits and round-trips through prefs",
 		_test_think_time)
+	_run("benchmark is offered once, for Lv 8 only",
+		_test_benchmark_offer)
 	_run("atomic copy writes destination, leaves no .tmp",
 		_test_atomic_copy_no_tmp_leak)
 	_run("atomic copy preserves byte content",
@@ -260,6 +262,23 @@ func _test_think_time() -> String:
 		return "out-of-range think time was loaded"
 	if fresh.ms_per_playout != 0.0:
 		return "kept a benchmark from another app version"
+	return ""
+
+func _test_benchmark_offer() -> String:
+	var fresh := _SettingsScript.new()
+	fresh._set_storage_paths_for_test(_TEST_SAVE, _TEST_PREFS)
+	if fresh.should_offer_benchmark(7) or not fresh.should_offer_benchmark(8):
+		return "should be offered for Lv 8 only"
+	fresh.set_ms_per_playout(68.0)
+	if fresh.should_offer_benchmark(8):
+		return "offered although already measured"
+	fresh.set_ms_per_playout(0.0)
+	fresh.mark_benchmark_offered()
+	var again := _SettingsScript.new()
+	again._set_storage_paths_for_test(_TEST_SAVE, _TEST_PREFS)
+	again._load_prefs()
+	if again.should_offer_benchmark(8):
+		return "offered again after a restart"
 	return ""
 
 # --- atomic resource copy -----------------------------------------------
