@@ -97,6 +97,26 @@ var ms_per_playout: float = 0.0
 # Search threads the benchmark found fastest; 0 = not measured,
 # then ShogiCore.search_threads() decides from the device's fast cores.
 var search_threads: int = 0
+# The same measurement with one thread, for when deep_reading is off.
+var ms_one_thread: float = 0.0
+
+# AI の深読み. Off saves battery: one search thread, so one busy core, and no
+# extra playouts (CharacterProfile.OVERTHINK).
+var deep_reading: bool = true
+
+func set_deep_reading(enabled: bool) -> void:
+	if enabled == deep_reading:
+		return
+	deep_reading = enabled
+	_save_prefs()
+
+# Search threads for the AI's moves; 0 = let ShogiCore decide.
+func ai_threads() -> int:
+	return search_threads if deep_reading else 1
+
+# Measured time per playout with those threads; 0 = not measured.
+func playout_ms() -> float:
+	return ms_per_playout if deep_reading else ms_one_thread
 
 # True once the benchmark has been offered on picking a Lv 8 character
 # (accepting or declining both count).
@@ -126,8 +146,9 @@ func set_think_time(idx: int) -> void:
 	think_time = idx
 	_save_prefs()
 
-func set_benchmark_result(ms: float, threads: int) -> void:
+func set_benchmark_result(ms: float, threads: int, one_thread_ms: float) -> void:
 	ms_per_playout = ms
+	ms_one_thread = one_thread_ms
 	search_threads = threads
 	_save_prefs()
 
@@ -414,14 +435,18 @@ func _load_prefs() -> void:
 	if think_time < 0 or think_time >= THINK_TIMES.size():
 		think_time = THINK_TIME_DEFAULT
 	benchmark_offered = _cfg_bool(cfg, "ai", "benchmark_offered", false)
+	deep_reading = _cfg_bool(cfg, "ai", "deep_reading", true)
 	var ms: Variant = cfg.get_value("ai", "ms_per_playout", 0.0)
+	var one_ms: Variant = cfg.get_value("ai", "ms_one_thread", 0.0)
 	var measured_by: Variant = cfg.get_value("ai", "measured_by", "")
 	var threads: int = _cfg_int(cfg, "ai", "search_threads", 0)
 	ms_per_playout = 0.0
+	ms_one_thread = 0.0
 	search_threads = 0
-	if threads > 0 and ms is float and is_finite(ms) and ms > 0.0 and measured_by is String \
+	if threads > 0 and _is_time(ms) and _is_time(one_ms) and measured_by is String \
 			and measured_by == _app_version():
 		ms_per_playout = ms
+		ms_one_thread = one_ms
 		search_threads = threads
 	sound_enabled = _cfg_bool(cfg, "audio", "sound_enabled", true)
 	reduce_motion = _cfg_bool(cfg, "ui", "reduce_motion", false)
@@ -455,6 +480,9 @@ func _cfg_bool(cfg: ConfigFile, section: String, key: String, default: bool) -> 
 	var value: Variant = cfg.get_value(section, key, default)
 	return value if value is bool else default
 
+func _is_time(value: Variant) -> bool:
+	return value is float and is_finite(value) and value > 0.0
+
 # A win/loss count read from prefs; anything but a non-negative int is 0.
 func _record_count(value: Variant) -> int:
 	return maxi(value, 0) if value is int else 0
@@ -469,7 +497,9 @@ func _save_prefs() -> void:
 	cfg.set_value("ai", "level", ai_level)
 	cfg.set_value("ai", "think_time", think_time)
 	cfg.set_value("ai", "benchmark_offered", benchmark_offered)
+	cfg.set_value("ai", "deep_reading", deep_reading)
 	cfg.set_value("ai", "ms_per_playout", ms_per_playout)
+	cfg.set_value("ai", "ms_one_thread", ms_one_thread)
 	cfg.set_value("ai", "search_threads", search_threads)
 	cfg.set_value("ai", "measured_by", _app_version())
 	cfg.set_value("audio", "sound_enabled", sound_enabled)

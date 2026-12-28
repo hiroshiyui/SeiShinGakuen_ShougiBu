@@ -27,6 +27,8 @@ var _done: int = 0
 
 # The faster thread count; valid once finish() has returned a time.
 var threads: int = 1
+# Milliseconds per playout with one thread; valid like `threads`.
+var one_thread_ms: float = 0.0
 
 func start(model_path: String) -> void:
 	cancel()
@@ -78,6 +80,7 @@ func _run(model_path: String) -> float:
 	var single := median(samples[1])
 	var multi := median(samples[many])
 	threads = many if multi < single else 1
+	one_thread_ms = single
 	print("[benchmark] 1 thread %.1f ms, %d threads %.1f ms per playout" % [single, many, multi])
 	return minf(single, multi)
 

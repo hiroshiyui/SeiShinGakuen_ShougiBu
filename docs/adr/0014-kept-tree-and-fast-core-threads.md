@@ -46,6 +46,13 @@ about what two threads gain, so the wait stays the same. The factor is the
 same for every level, to keep their order. A device with one fast core
 keeps the plain playouts. Lv 8 simply uses its time.
 
+**設定 → AI の深読み turns both off** to save battery: one thread, plain
+playouts. It is on by default. For a usual Lv 4 move on the G50, off means
+80 playouts on one core in 5.6 s, on means 112 on two cores in 4.8 s, so
+off uses about 40 % less core time. The power drawn was not measured. The
+benchmark stores the time for one thread too, so its Lv 8 figure and its
+recommendation follow the switch.
+
 ## Consequences
 
 - In the app on the G50, Lv 8 does 460 playouts in 20 s, plus what carried
@@ -63,7 +70,7 @@ keeps the plain playouts. Lv 8 simply uses its time.
 - At 460 playouts it still takes that knight (10 of 10 tries). At 530 and
   at 690, about what 長考 gives, it finds the rook drop (10 of 10 each).
 - Both fast cores are busy while an opponent thinks, which uses more
-  battery.
+  battery. Hence the switch.
 - XNNPACK would be faster again, but adds about 14 MB to the download and
   a large C++ build to F-Droid. It is the next step if this isn't enough.
 - Tensor cores: NNAPI left the whole network on the CPU.

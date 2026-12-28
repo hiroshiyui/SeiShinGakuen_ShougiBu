@@ -39,6 +39,7 @@ func _initialize() -> void:
 		_test_reduce_motion_roundtrip)
 	_run("AI thinking time scales limits and round-trips through prefs",
 		_test_think_time)
+	_run("AI の深読み off means one search thread", _test_deep_reading)
 	_run("benchmark is offered once, for Lv 8 only",
 		_test_benchmark_offer)
 	_run("atomic copy writes destination, leaves no .tmp",
@@ -243,11 +244,11 @@ func _test_think_time() -> String:
 	_settings.set_think_time(99)
 	if _settings.think_time != 0:
 		return "out-of-range think time was accepted"
-	_settings.set_benchmark_result(68.0, 2)
+	_settings.set_benchmark_result(47.0, 2, 68.0)
 	var fresh := _SettingsScript.new()
 	fresh._set_storage_paths_for_test(_TEST_SAVE, _TEST_PREFS)
 	fresh._load_prefs()
-	if fresh.think_time != 0 or fresh.ms_per_playout != 68.0 or fresh.search_threads != 2:
+	if fresh.think_time != 0 or fresh.ms_per_playout != 47.0 or fresh.ms_one_thread != 68.0 or fresh.search_threads != 2:
 		return "did not survive prefs round-trip"
 	_settings.set_think_time(_settings.THINK_TIME_DEFAULT)
 	# 17 ms: desktop, 36 / 68 ms: Nokia G50 with two threads / one,
@@ -256,7 +257,7 @@ func _test_think_time() -> String:
 		if _settings.recommended_think_time(c[0]) != c[1]:
 			return "%s ms recommends %d" % [c[0], _settings.recommended_think_time(c[0])]
 	var f := FileAccess.open(_TEST_PREFS, FileAccess.WRITE)
-	f.store_string('[ai]\n\nthink_time=9\nms_per_playout=68.0\nsearch_threads=2\nmeasured_by="0.0.0"\n')
+	f.store_string('[ai]\n\nthink_time=9\nms_per_playout=47.0\nms_one_thread=68.0\nsearch_threads=2\nmeasured_by="0.0.0"\n')
 	f.close()
 	fresh._load_prefs()
 	if fresh.think_time != _settings.THINK_TIME_DEFAULT:
@@ -265,15 +266,35 @@ func _test_think_time() -> String:
 		return "kept a benchmark from another app version"
 	return ""
 
+func _test_deep_reading() -> String:
+	_settings.set_benchmark_result(47.0, 2, 68.0)
+	if not _settings.deep_reading or _settings.ai_threads() != 2 or _settings.playout_ms() != 47.0:
+		return "should be on by default and use the measured threads"
+	_settings.set_deep_reading(false)
+	var fresh := _SettingsScript.new()
+	fresh._set_storage_paths_for_test(_TEST_SAVE, _TEST_PREFS)
+	fresh._load_prefs()
+	if fresh.deep_reading:
+		return "did not survive prefs round-trip"
+	if fresh.ai_threads() != 1 or fresh.playout_ms() != 68.0:
+		return "off must mean one thread and its own measurement"
+	fresh.set_benchmark_result(0.0, 0, 0.0)
+	if fresh.ai_threads() != 1:
+		return "off must mean one thread without a measurement too"
+	fresh.set_deep_reading(true)
+	if fresh.ai_threads() != 0:
+		return "on without a measurement must leave the number to the core"
+	return ""
+
 func _test_benchmark_offer() -> String:
 	var fresh := _SettingsScript.new()
 	fresh._set_storage_paths_for_test(_TEST_SAVE, _TEST_PREFS)
 	if fresh.should_offer_benchmark(7) or not fresh.should_offer_benchmark(8):
 		return "should be offered for Lv 8 only"
-	fresh.set_benchmark_result(68.0, 2)
+	fresh.set_benchmark_result(47.0, 2, 68.0)
 	if fresh.should_offer_benchmark(8):
 		return "offered although already measured"
-	fresh.set_benchmark_result(0.0, 0)
+	fresh.set_benchmark_result(0.0, 0, 0.0)
 	fresh.mark_benchmark_offered()
 	var again := _SettingsScript.new()
 	again._set_storage_paths_for_test(_TEST_SAVE, _TEST_PREFS)

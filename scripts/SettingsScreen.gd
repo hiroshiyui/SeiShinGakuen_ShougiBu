@@ -2,6 +2,7 @@ extends Control
 
 @onready var _sound: CheckButton = %SoundToggle
 @onready var _motion: CheckButton = %MotionToggle
+@onready var _deep: CheckButton = %DeepToggle
 @onready var _teacher_side: OptionButton = %TeacherSideSelect
 @onready var _think_time: OptionButton = %ThinkTimeSelect
 @onready var _bench_btn: Button = %BenchmarkButton
@@ -19,9 +20,13 @@ func _ready() -> void:
 	_sound.toggled.connect(_on_sound_toggled)
 	_motion.button_pressed = Settings.reduce_motion
 	_motion.toggled.connect(func(pressed: bool): Settings.set_reduce_motion(pressed))
+	_deep.button_pressed = Settings.deep_reading
+	_deep.toggled.connect(func(pressed: bool) -> void:
+		Settings.set_deep_reading(pressed)
+		_refresh_bench_info())
 	# Spell the state out next to the switch: the switch art alone was
 	# too easy to misread.
-	for t: CheckButton in [_sound, _motion]:
+	for t: CheckButton in [_sound, _motion, _deep]:
 		_sync_switch_text(t, t.button_pressed)
 		t.toggled.connect(func(on: bool) -> void: _sync_switch_text(t, on))
 	BackGuard.watch(_teacher_side)
@@ -104,16 +109,16 @@ func _process(_delta: float) -> void:
 		_refresh_bench_info()
 		_bench_info.text = "計測できませんでした。"
 		return
-	Settings.set_benchmark_result(ms, _bench.threads)
+	Settings.set_benchmark_result(ms, _bench.threads, _bench.one_thread_ms)
 	_refresh_bench_info()
-	var best: int = Settings.recommended_think_time(ms)
+	var best: int = Settings.recommended_think_time(Settings.playout_ms())
 	if best != Settings.think_time:
 		_bench_dialog.dialog_text = "この端末では「%s」（最長 %d 秒）が\nおすすめです。変更しますか？" % [
 			Settings.THINK_TIMES[best]["name"], Settings.longest_wait_ms(best) / 1000]
 		_bench_dialog.popup_centered()
 
 func _on_recommendation_accepted() -> void:
-	var best: int = Settings.recommended_think_time(Settings.ms_per_playout)
+	var best: int = Settings.recommended_think_time(Settings.playout_ms())
 	Settings.set_think_time(best)
 	_think_time.select(best)
 	_refresh_bench_info()
@@ -122,7 +127,7 @@ func _refresh_bench_info() -> void:
 	if _bench.is_started():
 		return  # the progress text is showing
 	_bench_btn.text = "性能を測る"
-	var ms: float = Settings.ms_per_playout
+	var ms: float = Settings.playout_ms()
 	if ms <= 0.0:
 		_bench_info.text = "約 10 秒で、この端末に合う時間を調べます。"
 		return

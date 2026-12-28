@@ -819,7 +819,7 @@ func _run_book_move_with_pause(mv: Dictionary) -> void:
 		_set_opponent_expression("neutral")
 
 func _run_ai_think(params: Dictionary) -> Variant:
-	var threads: int = Settings.search_threads
+	var threads: int = Settings.ai_threads()
 	if threads <= 0:
 		threads = _core.search_threads()
 	var playouts := CharacterProfile.playouts_with_threads(int(params["playouts"]), threads)
