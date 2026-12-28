@@ -35,7 +35,8 @@ Every level plays with `KeepSearch` on and with `Threads` set to the
 device's number (ADR-0014).
 
 To play like a level, set its `playouts` and `temperature` from
-`assets/characters/`. The moods and the opening book live in the app and
+`assets/characters/`; with several threads, the app plays 1.4 times those
+playouts. The moods and the opening book live in the app and
 are not reproduced.
 
 ## Behaviour

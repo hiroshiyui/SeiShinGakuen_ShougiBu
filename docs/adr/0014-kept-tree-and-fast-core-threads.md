@@ -41,21 +41,29 @@ Android ran them on slow ones about a third of the time. 性能を測る times
 one thread against that number and the game uses the faster. Without a
 measurement the detected number is used.
 
-Lv 1–7 keep their playouts, so they answer sooner. Lv 8 uses its time to
-read further.
+**With several threads, Lv 1–7 read 1.4 times their playouts.** That is
+about what two threads gain, so the wait stays the same. The factor is the
+same for every level, to keep their order. A device with one fast core
+keeps the plain playouts. Lv 8 simply uses its time.
 
 ## Consequences
 
 - In the app on the G50, Lv 8 does 460 playouts in 20 s, plus what carried
   over. Drawing the screen costs some: the engine alone does about 530.
-- The weak levels show no gain: with Lv 2's playouts and temperature the
-  kept tree won 15 and lost 21, which is within chance. The ladder has
-  not been replayed.
+- The kept tree alone shows no gain at the weak levels: with Lv 2's
+  playouts and temperature it won 15 and lost 21, which is within chance.
+- With threads and the 1.4 times, Lv 1–7 beat their one-thread selves 48–32
+  on a PC (2 threads 21–12, 4 threads 27–20); Lv 1–3 only 19–17.
+- The levels keep their order: against the level below, the higher one won
+  34 and lost 7. Lv 7 against Lv 6 is the closest pair (4–3).
+- One game each on the G50 against 128 playouts at temperature 0: Lv 1–6
+  lost, Lv 7 and Lv 8 won. Lv 7, the slowest of Lv 1–7, thought 7 s a move.
 - With playouts scaled to equal time (110 with both changes against 64),
   Lv 8's new search won 27, lost 11 and drew 2 on a PC.
 - At 460 playouts it still takes that knight (10 of 10 tries). At 530 and
   at 690, about what 長考 gives, it finds the rook drop (10 of 10 each).
-- Both fast cores are busy while she thinks, which uses more battery.
+- Both fast cores are busy while an opponent thinks, which uses more
+  battery.
 - XNNPACK would be faster again, but adds about 14 MB to the download and
   a large C++ build to F-Droid. It is the next step if this isn't enough.
 - Tensor cores: NNAPI left the whole network on the CPU.

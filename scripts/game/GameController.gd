@@ -822,7 +822,7 @@ func _run_ai_think(params: Dictionary) -> Variant:
 	var threads: int = Settings.search_threads
 	if threads <= 0:
 		threads = _core.search_threads()
-	var playouts: int = params["playouts"]
+	var playouts := CharacterProfile.playouts_with_threads(int(params["playouts"]), threads)
 	var temperature: float = params["temperature"]
 	var limit_ms: int = params["time_limit_ms"]
 	var started := Time.get_ticks_msec()

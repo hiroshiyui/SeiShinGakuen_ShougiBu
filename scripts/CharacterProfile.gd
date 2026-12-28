@@ -47,6 +47,14 @@ const SHARP_MOOD_LIMIT_MS := 9000
 static func time_limit_ms(lvl: int) -> int:
 	return (lvl + 2) * 1000
 
+# With more than one search thread a character reads this much further. Two
+# threads take ~47 ms per playout instead of ~67 on a mid-range phone, so
+# the wait stays about the same.
+const OVERTHINK := 1.4
+
+static func playouts_with_threads(base_playouts: int, threads: int) -> int:
+	return base_playouts if threads <= 1 else roundi(base_playouts * OVERTHINK)
+
 # Dials for the next AI move: a weighted roll over `moods`, or the
 # baseline when there are none. Always returns
 # {playouts, temperature, time_limit_ms}.

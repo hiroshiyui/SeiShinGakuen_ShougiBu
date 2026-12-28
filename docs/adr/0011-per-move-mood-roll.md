@@ -102,7 +102,8 @@ Later the same day the player got a say in it: 設定 → AI の考慮時間
 scales every time limit by 0.5 (はやい), 1 (標準, the default),
 2 (じっくり) or 3 (長考). One factor for all levels keeps their order.
 Lv 1–7 keep their playouts, so a fast device doesn't make the weak
-characters strong. Lv 8's target went from 256 to 4096, which in
+characters strong (ADR-0014 later added a fixed 1.4 times on devices with
+several fast cores). Lv 8's target went from 256 to 4096, which in
 practice means "as deep as the time allows"; v3's strength above 256
 playouts has not been measured.
 

@@ -27,6 +27,7 @@ func _initialize() -> void:
 	_run("each level 1..8 has exactly one character", _test_levels_unique)
 	_run("every profile has non-empty id and display_name", _test_required_fields)
 	_run("playouts > 0 and temperature in [0, 2]", _test_strength_dials)
+	_run("several search threads read further", _test_overthink)
 	_run("levels search deeper and longer than the one below", _test_level_order)
 	_run("moods well-formed and roll_dials stays in range", _test_moods)
 	_run("portrait_dir points at an existing directory", _test_portrait_dirs)
@@ -128,6 +129,13 @@ func _test_level_order() -> String:
 			return "level %d does not search more than level %d" % [lvl, lvl - 1]
 		if here["temperature"] >= below["temperature"]:
 			return "level %d is not less random than level %d" % [lvl, lvl - 1]
+	return ""
+
+func _test_overthink() -> String:
+	if CharacterProfile.playouts_with_threads(80, 1) != 80:
+		return "one thread must keep the playouts"
+	if CharacterProfile.playouts_with_threads(80, 2) != 112 or CharacterProfile.playouts_with_threads(80, 4) != 112:
+		return "several threads must read 1.4 times as far"
 	return ""
 
 func _test_moods() -> String:

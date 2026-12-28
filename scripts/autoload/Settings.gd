@@ -76,8 +76,9 @@ func ai_base_dials() -> Dictionary:
 
 # How long the AI may think, as a factor on every level's time limit. All
 # limits scale together so the levels keep their order. Lv 1-7 stop at
-# their own playouts once the device can finish them; only Lv 8 gets
-# stronger with more time or a faster device.
+# their own playouts once the device can finish them (a little more with
+# several search threads); only Lv 8 keeps getting stronger with more time
+# or a faster device.
 const THINK_TIMES := [
 	{name = "はやい", factor = 0.5},
 	{name = "標準", factor = 1.0},
