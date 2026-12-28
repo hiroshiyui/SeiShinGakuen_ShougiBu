@@ -47,7 +47,7 @@ same for every level, to keep their order. A device with one fast core
 keeps the plain playouts. Lv 8 simply uses its time.
 
 **設定 → AI の深読み turns both off** to save battery: one thread, plain
-playouts. It is on by default. For a usual Lv 4 move on the G50, off means
+playouts, and no digging in (ADR-0011). It is on by default. For a usual Lv 4 move on the G50, off means
 80 playouts on one core in 5.6 s, on means 112 on two cores in 4.8 s, so
 off uses about 40 % less core time. The power drawn was not measured. The
 benchmark stores the time for one thread too, so its Lv 8 figure and its

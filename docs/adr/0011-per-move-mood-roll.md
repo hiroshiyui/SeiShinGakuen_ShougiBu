@@ -138,6 +138,14 @@ is dropped when the app version changes, since the model may have too.
   discussed and deferred; it would slot into `roll_dials()` or
   `Settings.ai_dials()` without touching the profile schema.
 
+Amended 2026-12-28: a character in trouble may dig in. When the blended
+win rate that drives its face is 0.38 or less (the worried face), it
+throws a six-sided die before each move; above 3 it gets twice the
+playouts and twice the time limit for that move, on top of its mood. Book
+moves don't roll, and neither does anyone while AI の深読み (ADR-0014) is
+off. Lv 8 can then take 20 s at 標準 and 60 s at 長考, so the settings
+screen gives the times as usual ones, not as maximums.
+
 ## See also
 
 - [`scripts/CharacterProfile.gd`](../../scripts/CharacterProfile.gd)

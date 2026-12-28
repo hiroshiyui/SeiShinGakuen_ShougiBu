@@ -41,7 +41,7 @@ func _ready() -> void:
 	BackGuard.watch(_think_time)
 	_think_time.clear()
 	for i in Settings.THINK_TIMES.size():
-		_think_time.add_item("%s（最長 %d 秒）" % [
+		_think_time.add_item("%s（通常 %d 秒まで）" % [
 			Settings.THINK_TIMES[i]["name"], Settings.longest_wait_ms(i) / 1000], i)
 	_think_time.select(Settings.think_time)
 	_think_time.item_selected.connect(func(idx: int) -> void:
@@ -113,7 +113,7 @@ func _process(_delta: float) -> void:
 	_refresh_bench_info()
 	var best: int = Settings.recommended_think_time(Settings.playout_ms())
 	if best != Settings.think_time:
-		_bench_dialog.dialog_text = "この端末では「%s」（最長 %d 秒）が\nおすすめです。変更しますか？" % [
+		_bench_dialog.dialog_text = "この端末では「%s」（通常 %d 秒まで）が\nおすすめです。変更しますか？" % [
 			Settings.THINK_TIMES[best]["name"], Settings.longest_wait_ms(best) / 1000]
 		_bench_dialog.popup_centered()
 

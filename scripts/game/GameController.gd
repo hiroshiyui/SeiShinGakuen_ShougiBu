@@ -79,7 +79,7 @@ var _think_thread: Thread
 # The AI looks happy / worried when the search rates its own move above
 # / below these win rates, and neutral in between.
 const EXPR_HAPPY_WIN_RATE := 0.62
-const EXPR_WORRIED_WIN_RATE := 0.38
+const EXPR_WORRIED_WIN_RATE := CharacterProfile.ADVERSE_WIN_RATE
 var _expression: String = "neutral"
 var _expression_textures: Dictionary = {}
 # Copy of the portrait node that holds the outgoing face on top while it
@@ -794,6 +794,12 @@ func _maybe_start_ai_turn() -> void:
 		_show_thinking_expression()
 		_run_book_move_with_pause(book_move)
 		return
+	# In trouble, a throw of the die may buy a longer think. Not with
+	# AI の深読み off: that is there to save battery.
+	if Settings.deep_reading and CharacterProfile.digs_in(_mood_win_rate, randi_range(1, 6)):
+		params = CharacterProfile.dug_in(params)
+		if OS.is_debug_build():
+			print("[ai] win rate %.2f, digging in" % _mood_win_rate)
 	_thinking = true
 	_thinking_label.visible = true
 	_show_thinking_expression()

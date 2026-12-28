@@ -101,7 +101,7 @@ var search_threads: int = 0
 var ms_one_thread: float = 0.0
 
 # AI の深読み. Off saves battery: one search thread, so one busy core, and no
-# extra playouts (CharacterProfile.OVERTHINK).
+# extra playouts (CharacterProfile.OVERTHINK) or longer thinks (digs_in).
 var deep_reading: bool = true
 
 func set_deep_reading(enabled: bool) -> void:
@@ -152,7 +152,7 @@ func set_benchmark_result(ms: float, threads: int, one_thread_ms: float) -> void
 	search_threads = threads
 	_save_prefs()
 
-# Longest wait for Lv 8, the slowest level.
+# Longest usual wait for Lv 8, the slowest level. Digging in doubles it.
 static func longest_wait_ms(idx: int) -> int:
 	return int(CharacterProfile.time_limit_ms(MAX_LEVEL) * float(THINK_TIMES[idx]["factor"]))
 

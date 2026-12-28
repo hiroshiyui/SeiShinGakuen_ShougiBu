@@ -55,6 +55,23 @@ const OVERTHINK := 1.4
 static func playouts_with_threads(base_playouts: int, threads: int) -> int:
 	return base_playouts if threads <= 1 else roundi(base_playouts * OVERTHINK)
 
+# At or below this win rate a character is in trouble: it looks worried, and
+# before each move it throws a die. Above DIG_IN_ROLL it digs in and gets
+# twice the time, and twice the playouts, since those are what stops Lv 1-7.
+const ADVERSE_WIN_RATE := 0.38
+const DIG_IN_ROLL := 3
+const DIG_IN_FACTOR := 2
+
+# `win_rate` < 0 means unknown. `roll` is 1..6.
+static func digs_in(win_rate: float, roll: int) -> bool:
+	return win_rate >= 0.0 and win_rate <= ADVERSE_WIN_RATE and roll > DIG_IN_ROLL
+
+static func dug_in(dials: Dictionary) -> Dictionary:
+	var longer := dials.duplicate()
+	longer["playouts"] = int(dials["playouts"]) * DIG_IN_FACTOR
+	longer["time_limit_ms"] = int(dials["time_limit_ms"]) * DIG_IN_FACTOR
+	return longer
+
 # Dials for the next AI move: a weighted roll over `moods`, or the
 # baseline when there are none. Always returns
 # {playouts, temperature, time_limit_ms}.
