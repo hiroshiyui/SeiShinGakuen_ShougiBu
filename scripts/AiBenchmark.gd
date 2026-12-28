@@ -2,7 +2,8 @@ class_name AiBenchmark
 extends RefCounted
 
 # Measures how long one MCTS playout takes on this device, for the
-# AIの考慮時間 setting. Runs short searches of fixed positions on a worker
+# AIの考慮時間 setting, and whether a thread per fast core is really faster than
+# one. Runs short searches of fixed positions on a worker
 # thread with its own ShogiCore, so nothing is shared with a game.
 #
 # Owner contract: start(), poll `is_running()` each frame, then finish()
@@ -19,12 +20,13 @@ const POSITIONS: Array[String] = [
 const SLICE_MS := 500
 const WARMUP_SLICES := 2
 const SLICES := 18
-# More than any slice can reach, so only the time limit ends it.
-const UNLIMITED_PLAYOUTS := 1_000_000
 
 var _thread: Thread = null
 var _cancel: bool = false
 var _done: int = 0
+
+# The faster thread count; valid once finish() has returned a time.
+var threads: int = 1
 
 func start(model_path: String) -> void:
 	cancel()
@@ -59,25 +61,25 @@ func _run(model_path: String) -> float:
 	var core: Object = ClassDB.instantiate("ShogiCore")
 	if core == null or model_path == "" or not bool(core.load_model(model_path)):
 		return 0.0
-	var samples: Array[float] = []
+	var many: int = core.search_threads()
+	var samples: Dictionary = {1: [] as Array[float], many: [] as Array[float]}
 	for i in WARMUP_SLICES + SLICES:
 		if _cancel or not bool(core.load_sfen(POSITIONS[i % POSITIONS.size()])):
 			return 0.0
-		var t0 := Time.get_ticks_usec()
-		var moves: Array = core.suggest_moves_mcts(1000, UNLIMITED_PLAYOUTS, SLICE_MS)
-		var elapsed_ms := (Time.get_ticks_usec() - t0) / 1000.0
-		var playouts := 0
-		for m in moves:
-			playouts += int(m["visits"])
-		if playouts <= 0:
+		# Taking turns, so a phone that slows down as it warms up affects
+		# both alike. 3 positions and 2 counts: every pair comes up.
+		var count: int = 1 if i % 2 == 0 else many
+		var ms: float = core.measure_playout_ms(SLICE_MS, count)
+		if ms <= 0.0:
 			return 0.0
 		if i >= WARMUP_SLICES:
-			# + 1: the search also evaluates the position it starts from.
-			# In a full-length search that is lost in the rounding, but a
-			# slow phone fits only ~7 playouts in a slice.
-			samples.append(elapsed_ms / (playouts + 1))
+			samples[count].append(ms)
 		_done = i + 1
-	return median(samples)
+	var single := median(samples[1])
+	var multi := median(samples[many])
+	threads = many if multi < single else 1
+	print("[benchmark] 1 thread %.1f ms, %d threads %.1f ms per playout" % [single, many, multi])
+	return minf(single, multi)
 
 # The median, so one slice interrupted by another app doesn't count.
 static func median(samples: Array[float]) -> float:

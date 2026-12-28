@@ -1,4 +1,5 @@
 mod board;
+mod cores;
 mod encode;
 mod kifu;
 mod lan_mdns;
@@ -18,14 +19,14 @@ mod parity_tests;
 mod tests;
 
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use godot::prelude::*;
 
 use crate::board::Board;
 use crate::encode::encode_position;
 use crate::mate::{DEFAULT_NODE_BUDGET, Defense, Solver, flipped};
-use crate::mcts::{Searcher, all_legal_moves};
+use crate::mcts::{KeptTree, Searcher, all_legal_moves};
 use crate::opening_book::{OpeningBook, format_usi, parse_usi};
 use crate::move_index::encode_move;
 use crate::nn::NeuralNet;
@@ -47,6 +48,12 @@ pub struct ShogiCore {
     /// Win rate (0..1, mover's perspective) of the move the last
     /// `think_sampled` call returned; negative when unknown.
     last_think_win_rate: f64,
+    /// Playouts the last think ran, for the log.
+    last_think_playouts: u32,
+    /// Visits it had carried over from the search before.
+    last_think_kept: u32,
+    /// The last `think_sampled` search, for the next one to start from.
+    kept: Option<KeptTree>,
 }
 
 #[godot_api]
@@ -57,6 +64,9 @@ impl IRefCounted for ShogiCore {
             nn: None,
             book: OpeningBook::default(),
             last_think_win_rate: -1.0,
+            last_think_playouts: 0,
+            last_think_kept: 0,
+            kept: None,
         }
     }
 }
@@ -385,6 +395,7 @@ impl ShogiCore {
         match NeuralNet::load(&PathBuf::from(path.to_string())) {
             Ok(nn) => {
                 self.nn = Some(nn);
+                self.kept = None;
                 true
             }
             Err(e) => {
@@ -490,7 +501,7 @@ impl ShogiCore {
     /// GDScript is expected to call it from a `Thread` to avoid UI stalls.
     #[func]
     fn think_best_move(&mut self, playouts: i64) -> Variant {
-        self.think_sampled(playouts, 0.0, 0)
+        self.think_sampled(playouts, 0.0, 0, 1)
     }
 
     /// Load the opening book from a JSON string. Small file (~few KB)
@@ -535,24 +546,74 @@ impl ShogiCore {
     /// `playouts` or after `time_limit_ms`, whichever comes first (0 = no
     /// time limit). Blocks for the duration
     /// of the search — call from a Godot `Thread`.
+    ///
+    /// `threads`: positions to evaluate at a time, see `search_threads`.
+    ///
+    /// The search starts from what the last one in this game already found
+    /// about the position (`Searcher::resume`); `playouts` come on top.
     #[func]
-    fn think_sampled(&mut self, playouts: i64, temperature: f64, time_limit_ms: i64) -> Variant {
+    fn think_sampled(&mut self, playouts: i64, temperature: f64, time_limit_ms: i64, threads: i64) -> Variant {
         let Some(nn) = self.nn.as_ref() else {
             godot_warn!("think_sampled called before load_model");
             return Variant::nil();
         };
+        let mut searcher = Searcher::new(nn);
+        searcher.set_threads(threads.clamp(1, 16) as usize);
+        if let Some(kept) = self.kept.take() {
+            searcher.resume(kept, &self.board);
+        }
         let n = playouts.max(1) as u32;
         let t = temperature.max(0.0) as f32;
-        let mut searcher = Searcher::new(nn);
         let picked = searcher.sample_move(&mut self.board, n, t, time_limit(time_limit_ms));
         self.last_think_win_rate = picked
             .and_then(|m| searcher.root_child_q(m))
             .map(|q| ((q + 1.0) / 2.0).clamp(0.0, 1.0) as f64)
             .unwrap_or(-1.0);
+        self.last_think_playouts = searcher.playouts_done();
+        self.last_think_kept = searcher.visits_kept();
+        self.kept = Some(searcher.keep(&self.board));
         match picked {
             Some(m) => move_to_dict(m).to_variant(),
             None => Variant::nil(),
         }
+    }
+
+    /// Playouts the last `think_sampled` ran, not counting what it carried
+    /// over.
+    #[func]
+    fn last_think_playouts(&self) -> i64 {
+        i64::from(self.last_think_playouts)
+    }
+
+    /// Visits the last `think_sampled` carried over from the one before.
+    #[func]
+    fn last_think_kept(&self) -> i64 {
+        i64::from(self.last_think_kept)
+    }
+
+    /// Threads worth using for `think_sampled`: the number of fast cores.
+    #[func]
+    fn search_threads(&self) -> i64 {
+        cores::search_threads() as i64
+    }
+
+    /// Milliseconds per playout with `threads` threads, measured for about
+    /// `time_limit_ms`, for the benchmark. 0 without a model or a legal move.
+    #[func]
+    fn measure_playout_ms(&mut self, time_limit_ms: i64, threads: i64) -> f64 {
+        let Some(nn) = self.nn.as_ref() else { return 0.0 };
+        let mut searcher = Searcher::new(nn);
+        searcher.set_threads(threads.clamp(1, 16) as usize);
+        // The first call also evaluates the root, alone on one thread, which
+        // would weigh heavily in a short measurement.
+        if searcher.sample_move(&mut self.board, 1, 0.0, None).is_none() {
+            return 0.0;
+        }
+        let before = searcher.playouts_done();
+        let started = Instant::now();
+        searcher.sample_move(&mut self.board, u32::MAX, 0.0, time_limit(time_limit_ms.max(1)));
+        let playouts = searcher.playouts_done() - before;
+        started.elapsed().as_secs_f64() * 1000.0 / f64::from(playouts.max(1))
     }
 
     // --- 詰将棋 -------------------------------------------------------------

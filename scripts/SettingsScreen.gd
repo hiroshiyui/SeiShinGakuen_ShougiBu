@@ -104,7 +104,7 @@ func _process(_delta: float) -> void:
 		_refresh_bench_info()
 		_bench_info.text = "計測できませんでした。"
 		return
-	Settings.set_ms_per_playout(ms)
+	Settings.set_benchmark_result(ms, _bench.threads)
 	_refresh_bench_info()
 	var best: int = Settings.recommended_think_time(ms)
 	if best != Settings.think_time:

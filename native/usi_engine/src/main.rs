@@ -9,6 +9,9 @@
 #[path = "../../shogi_core/src/board.rs"]
 mod board;
 #[allow(dead_code)]
+#[path = "../../shogi_core/src/cores.rs"]
+mod cores;
+#[allow(dead_code)]
 #[path = "../../shogi_core/src/encode.rs"]
 mod encode;
 #[allow(dead_code)]
@@ -47,7 +50,7 @@ use std::time::{Duration, Instant};
 
 use board::Board;
 use go::Go;
-use mcts::{Searcher, all_legal_moves};
+use mcts::{KeptTree, Searcher, all_legal_moves};
 use nn::NeuralNet;
 use opening_book::{format_usi, parse_usi};
 use rules::{DeclareResult, can_declare_jishogi, is_check};
@@ -108,6 +111,10 @@ struct Engine {
     model: PathBuf,
     playouts: u32,
     temperature: f32,
+    threads: usize,
+    /// The app's habit of carrying on from the last search.
+    keep_search: bool,
+    kept: Option<KeptTree>,
 }
 
 impl Engine {
@@ -121,6 +128,9 @@ impl Engine {
             model: default_model(),
             playouts: 0,
             temperature: 0.0,
+            threads: 1,
+            keep_search: false,
+            kept: None,
         }
     }
 
@@ -135,6 +145,9 @@ impl Engine {
                 say(&format!("option name EvalFile type filename default {}", self.model.display()));
                 say(&format!("option name Playouts type spin default 0 min 0 max {MAX_PLAYOUTS}"));
                 say("option name TemperaturePercent type spin default 0 min 0 max 200");
+                say("option name Threads type spin default 1 min 1 max 16");
+                say("option name KeepSearch type check default false");
+                say(&format!("info string this device suits {} search threads", cores::search_threads()));
                 say("usiok");
             }
             "isready" => {
@@ -182,6 +195,12 @@ impl Engine {
             "EvalFile" => {
                 self.model = PathBuf::from(value);
                 self.nn = None;
+                self.kept = None;
+            }
+            "Threads" => self.threads = value.parse().unwrap_or(1).clamp(1, 16),
+            "KeepSearch" => {
+                self.keep_search = value == "true";
+                self.kept = None;
             }
             "Playouts" => self.playouts = value.parse().unwrap_or(0).min(MAX_PLAYOUTS),
             "TemperaturePercent" => self.temperature = value.parse::<u32>().unwrap_or(0).min(200) as f32 / 100.0,
@@ -223,6 +242,10 @@ impl Engine {
         let nn = self.nn.as_ref().expect("model loaded above");
         let mut searcher = Searcher::new(nn);
         searcher.stop_on(stop);
+        searcher.set_threads(self.threads);
+        if let Some(kept) = self.kept.take() {
+            searcher.resume(kept, &self.board);
+        }
         let best = searcher.sample_move(&mut self.board, playouts, self.temperature, limit);
         let usi = best.and_then(format_usi);
         if let (Some(mv), Some(text)) = (best, &usi) {
@@ -233,6 +256,9 @@ impl Engine {
                 "info time {ms} nodes {nodes} nps {}{score} pv {text}",
                 u128::from(nodes) * 1000 / ms
             ));
+        }
+        if self.keep_search {
+            self.kept = Some(searcher.keep(&self.board));
         }
         wait_if(go.infinite, stop);
         say(&format!("bestmove {}", usi.as_deref().unwrap_or("resign")));

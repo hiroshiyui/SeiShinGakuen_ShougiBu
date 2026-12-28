@@ -80,8 +80,10 @@ is in service of them.
 │        encode.rs    (45,9,9) position tensor                │
 │        move_index.rs (139,9,9) move ↔ index                 │
 │        nn.rs        tract TypedRunnableModel wrapper        │
-│        mcts.rs      single-threaded PUCT + Dirichlet noise  │
+│        mcts.rs      PUCT + Dirichlet noise, kept tree;      │
+│                     a thread per fast core (ADR-0014)       │
 │                     + top_k_root_children() for analysis    │
+│        cores.rs     fast-core detection for those threads   │
 └────────────────────────┬────────────────────────────────────┘
                          │  ONNX forward pass, single batch
 ┌────────────────────────┴────────────────────────────────────┐

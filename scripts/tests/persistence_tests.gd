@@ -243,24 +243,25 @@ func _test_think_time() -> String:
 	_settings.set_think_time(99)
 	if _settings.think_time != 0:
 		return "out-of-range think time was accepted"
-	_settings.set_ms_per_playout(68.0)
+	_settings.set_benchmark_result(68.0, 2)
 	var fresh := _SettingsScript.new()
 	fresh._set_storage_paths_for_test(_TEST_SAVE, _TEST_PREFS)
 	fresh._load_prefs()
-	if fresh.think_time != 0 or fresh.ms_per_playout != 68.0:
+	if fresh.think_time != 0 or fresh.ms_per_playout != 68.0 or fresh.search_threads != 2:
 		return "did not survive prefs round-trip"
 	_settings.set_think_time(_settings.THINK_TIME_DEFAULT)
-	# 17 ms: desktop, 68 ms: Nokia G50, 500 ms: too slow for any preset.
-	for c in [[17.0, 0], [68.0, 2], [500.0, 3]]:
+	# 17 ms: desktop, 36 / 68 ms: Nokia G50 with two threads / one,
+	# 500 ms: too slow for any preset.
+	for c in [[17.0, 0], [36.0, 1], [68.0, 2], [500.0, 3]]:
 		if _settings.recommended_think_time(c[0]) != c[1]:
 			return "%s ms recommends %d" % [c[0], _settings.recommended_think_time(c[0])]
 	var f := FileAccess.open(_TEST_PREFS, FileAccess.WRITE)
-	f.store_string('[ai]\n\nthink_time=9\nms_per_playout=68.0\nmeasured_by="0.0.0"\n')
+	f.store_string('[ai]\n\nthink_time=9\nms_per_playout=68.0\nsearch_threads=2\nmeasured_by="0.0.0"\n')
 	f.close()
 	fresh._load_prefs()
 	if fresh.think_time != _settings.THINK_TIME_DEFAULT:
 		return "out-of-range think time was loaded"
-	if fresh.ms_per_playout != 0.0:
+	if fresh.ms_per_playout != 0.0 or fresh.search_threads != 0:
 		return "kept a benchmark from another app version"
 	return ""
 
@@ -269,10 +270,10 @@ func _test_benchmark_offer() -> String:
 	fresh._set_storage_paths_for_test(_TEST_SAVE, _TEST_PREFS)
 	if fresh.should_offer_benchmark(7) or not fresh.should_offer_benchmark(8):
 		return "should be offered for Lv 8 only"
-	fresh.set_ms_per_playout(68.0)
+	fresh.set_benchmark_result(68.0, 2)
 	if fresh.should_offer_benchmark(8):
 		return "offered although already measured"
-	fresh.set_ms_per_playout(0.0)
+	fresh.set_benchmark_result(0.0, 0)
 	fresh.mark_benchmark_offered()
 	var again := _SettingsScript.new()
 	again._set_storage_paths_for_test(_TEST_SAVE, _TEST_PREFS)

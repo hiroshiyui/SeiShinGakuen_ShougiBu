@@ -950,6 +950,7 @@ name = "shogi_core"
 version = "0.1.0"
 dependencies = [
  "godot",
+ "libc",
  "mdns-sd",
  "rand",
  "serde_json",

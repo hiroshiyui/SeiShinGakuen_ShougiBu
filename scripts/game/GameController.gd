@@ -801,9 +801,8 @@ func _maybe_start_ai_turn() -> void:
 	_undo_btn.disabled = true
 	_teacher_btn.disabled = true
 	_history_btn.disabled = true
-	var playouts: int = int(params["playouts"])
 	_think_thread = Thread.new()
-	_think_thread.start(_run_ai_think.bind(playouts, temperature, int(params["time_limit_ms"])))
+	_think_thread.start(_run_ai_think.bind(params))
 
 # Same natural-pause delay the MCTS path uses so a book-driven move
 # doesn't snap onto the board instantly while the human is still
@@ -819,8 +818,19 @@ func _run_book_move_with_pause(mv: Dictionary) -> void:
 	if not _game_over:
 		_set_opponent_expression("neutral")
 
-func _run_ai_think(playouts: int, temperature: float, time_limit_ms: int) -> Variant:
-	return _core.think_sampled(playouts, temperature, time_limit_ms)
+func _run_ai_think(params: Dictionary) -> Variant:
+	var threads: int = Settings.search_threads
+	if threads <= 0:
+		threads = _core.search_threads()
+	var playouts: int = params["playouts"]
+	var temperature: float = params["temperature"]
+	var limit_ms: int = params["time_limit_ms"]
+	var started := Time.get_ticks_msec()
+	var mv: Variant = _core.think_sampled(playouts, temperature, limit_ms, threads)
+	if OS.is_debug_build():
+		print("[ai] %d playouts (+ %d kept) in %d ms, %d threads" % [
+			_core.last_think_playouts(), _core.last_think_kept(), Time.get_ticks_msec() - started, threads])
+	return mv
 
 func _process(_delta: float) -> void:
 	if _speech_bubble.modulate.a > 0.0:

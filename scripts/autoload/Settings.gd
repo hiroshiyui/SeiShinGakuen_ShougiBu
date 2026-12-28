@@ -93,6 +93,10 @@ var think_time: int = THINK_TIME_DEFAULT  # index into THINK_TIMES
 # version, because an update may ship a slower or faster model.
 var ms_per_playout: float = 0.0
 
+# Search threads the benchmark found fastest; 0 = not measured,
+# then ShogiCore.search_threads() decides from the device's fast cores.
+var search_threads: int = 0
+
 # True once the benchmark has been offered on picking a Lv 8 character
 # (accepting or declining both count).
 var benchmark_offered: bool = false
@@ -100,7 +104,7 @@ var benchmark_offered: bool = false
 # by SettingsScreen, which then starts measuring right away.
 var start_benchmark: bool = false
 
-# Lv 8 is the one level whose strength depends on the device, so picking
+# Lv 8 is the one level whose strength depends on the device's speed, so picking
 # it offers the benchmark, once, unless it has already been run.
 func should_offer_benchmark(lvl: int) -> bool:
 	return lvl == MAX_LEVEL and ms_per_playout <= 0.0 and not benchmark_offered
@@ -121,8 +125,9 @@ func set_think_time(idx: int) -> void:
 	think_time = idx
 	_save_prefs()
 
-func set_ms_per_playout(ms: float) -> void:
+func set_benchmark_result(ms: float, threads: int) -> void:
 	ms_per_playout = ms
+	search_threads = threads
 	_save_prefs()
 
 # Longest wait for Lv 8, the slowest level.
@@ -410,10 +415,13 @@ func _load_prefs() -> void:
 	benchmark_offered = _cfg_bool(cfg, "ai", "benchmark_offered", false)
 	var ms: Variant = cfg.get_value("ai", "ms_per_playout", 0.0)
 	var measured_by: Variant = cfg.get_value("ai", "measured_by", "")
+	var threads: int = _cfg_int(cfg, "ai", "search_threads", 0)
 	ms_per_playout = 0.0
-	if ms is float and is_finite(ms) and ms > 0.0 and measured_by is String \
+	search_threads = 0
+	if threads > 0 and ms is float and is_finite(ms) and ms > 0.0 and measured_by is String \
 			and measured_by == _app_version():
 		ms_per_playout = ms
+		search_threads = threads
 	sound_enabled = _cfg_bool(cfg, "audio", "sound_enabled", true)
 	reduce_motion = _cfg_bool(cfg, "ui", "reduce_motion", false)
 	var aid: Variant = cfg.get_value("player", "avatar", "")
@@ -461,6 +469,7 @@ func _save_prefs() -> void:
 	cfg.set_value("ai", "think_time", think_time)
 	cfg.set_value("ai", "benchmark_offered", benchmark_offered)
 	cfg.set_value("ai", "ms_per_playout", ms_per_playout)
+	cfg.set_value("ai", "search_threads", search_threads)
 	cfg.set_value("ai", "measured_by", _app_version())
 	cfg.set_value("audio", "sound_enabled", sound_enabled)
 	cfg.set_value("ui", "reduce_motion", reduce_motion)

@@ -25,7 +25,7 @@ Two-layer with a narrow FFI:
   千日手 incl. perpetual-check variant, 入玉 detection), SFEN parse +
   serialize, 45-plane position encoder + 139-plane move index (byte-parity
   with ShogiDojo's Python encoder), tract-driven ONNX inference, and
-  single-threaded PUCT MCTS.
+  PUCT MCTS (one thread per fast core, see ADR-0014).
 
 The same Rust crate is compiled for desktop dev
 (`x86_64-unknown-linux-gnu`, host-linked), Android

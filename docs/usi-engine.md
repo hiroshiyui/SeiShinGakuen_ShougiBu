@@ -28,6 +28,11 @@ In the GUI, register that file as an engine.
 | `EvalFile` | the repository's `models/bonanza.onnx` | ONNX model. When the repository isn't at its build-time path, `bonanza.onnx` in the current directory |
 | `Playouts` | 0 | Playouts per move; 0 = no limit, only the clock |
 | `TemperaturePercent` | 0 | 0 = always the best move. 120 is Lv 1's usual temperature of 1.2 |
+| `Threads` | 1 | Search threads. The reply to `usi` names the number that suits the device |
+| `KeepSearch` | false | Carry the search over from move to move |
+
+Every level plays with `KeepSearch` on and with `Threads` set to the
+device's number (ADR-0014).
 
 To play like a level, set its `playouts` and `temperature` from
 `assets/characters/`. The moods and the opening book live in the app and
@@ -47,8 +52,8 @@ are not reproduced.
 - **`bestmove win`** is sent when the side to move can declare 入玉
   (27-point rule, as in the app).
 - **`go mate`** answers `checkmate notimplemented`.
-- One thread, like the app. The root noise (Dirichlet) is the app's too, so
-  equal positions can get different moves.
+- One thread by default, unlike the app. The root noise (Dirichlet) is the
+  app's too, so equal positions can get different moves.
 
 ## Playing against the phone
 
