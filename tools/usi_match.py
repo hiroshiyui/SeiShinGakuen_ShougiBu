@@ -79,7 +79,10 @@ def summary(name, times, nodes=()):
         return
     line = f"{name}: {len(times)} moves, median {statistics.median(times):.1f} s, max {max(times):.1f} s"
     if any(nodes):
-        line += f", {1000 * sum(times) / max(1, sum(nodes)):.0f} ms per playout"
+        # Median of the moves: near a repetition or a mate many playouts skip
+        # the network, and a plain average then makes the device look fast.
+        per_move = [1000 * t / n for t, n in zip(times, nodes) if n]
+        line += f", {statistics.median(per_move):.0f} ms per playout"
     print(line)
 
 
