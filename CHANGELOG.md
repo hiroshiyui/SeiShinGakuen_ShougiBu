@@ -8,6 +8,8 @@ All notable changes to this project. Format follows
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-28
+
 ### Added
 - 設定に「AI の考慮時間」を追加（はやい／標準／じっくり／長考）。
   「性能を測る」を押すと約 10 秒で端末の速さを調べ、合う時間をすすめる。
@@ -61,6 +63,9 @@ All notable changes to this project. Format follows
 ### Docs
 - AI の説明を「AlphaZero 系」から「Bonanza 方式」に改めた。同梱モデルは
   棋譜からの教師あり学習によるもの。
+
+[Full release notes](./docs/release-notes/1.2.0.md) ·
+[GitHub Release](https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases/tag/1.2.0)
 
 ## [1.1.4] — 2026-11-16
 
@@ -660,7 +665,8 @@ First public release.
 [Full release notes](./docs/release-notes/0.1.1.md) ·
 [GitHub Release](https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases/tag/0.1.1)
 
-[Unreleased]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.1.4...HEAD
+[Unreleased]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.0...HEAD
+[1.2.0]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.1.4...1.2.0
 [1.1.4]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.1.3...1.1.4
 [1.1.3]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.1.2...1.1.3
 [1.1.2]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.1.1...1.1.2

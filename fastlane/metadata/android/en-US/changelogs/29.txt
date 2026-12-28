@@ -1,0 +1,7 @@
+• New AI model (Bonanza v3), with all eight levels retuned.
+• The AI builds on its previous search and uses your device's fast cores to read deeper.
+• New settings: AI thinking time, with a speed test that suggests one.
+• An opponent in trouble may think twice as long.
+• Turn off deep reading to save battery.
+• Fixed a freeze when leaving while the AI is thinking.
+• More reliable LAN play, and safer saving of settings and kifu.
