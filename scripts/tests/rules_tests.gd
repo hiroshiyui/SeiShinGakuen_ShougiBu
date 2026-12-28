@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_run("analysis treats unvisited moves as having no value", _test_analyzer_unvisited)
 	_run("replay rejects an illegal move from a save / KIF", _test_replay_rejects_illegal)
 	_run("out-of-range squares are rejected, not wrapped", _test_out_of_range_square)
+	_run("a running search ends when asked to stop", _test_search_stop)
 	if _fails > 0:
 		push_error("FAILED %d test(s)" % _fails)
 		quit(1)
@@ -41,6 +42,29 @@ func _run(name: String, fn: Callable) -> void:
 
 func _core() -> Object:
 	return ClassDB.instantiate("ShogiCore")
+
+# Leaving a game joins the search thread, so the search must not run on.
+func _test_search_stop() -> String:
+	var core := _core()
+	if not bool(core.load_model(ProjectSettings.globalize_path("res://models/bonanza.onnx"))):
+		return "model did not load"
+	for search: Callable in [core.think_sampled.bind(1_000_000, 0.0, 30_000, 2),
+			core.suggest_moves_mcts.bind(3, 1_000_000, 30_000)]:
+		var stop: RefCounted = ClassDB.instantiate("SearchStop")
+		core.stop_with(stop)
+		var worker := Thread.new()
+		worker.start(search)
+		OS.delay_msec(300)
+		if not worker.is_alive():
+			return "the search ended by itself"
+		var t := Time.get_ticks_msec()
+		stop.request()
+		var result: Variant = worker.wait_to_finish()
+		if Time.get_ticks_msec() - t > 2000:
+			return "took %d ms to stop" % (Time.get_ticks_msec() - t)
+		if result == null:
+			return "a stopped search must still give what it has"
+	return ""
 
 func _shuffle_move(ff: int, fr: int, tf: int, tr: int) -> Dictionary:
 	return {"from": Vector2i(ff, fr), "to": Vector2i(tf, tr), "promote": false}

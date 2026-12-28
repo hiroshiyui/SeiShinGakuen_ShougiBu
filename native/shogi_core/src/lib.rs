@@ -19,6 +19,8 @@ mod parity_tests;
 mod tests;
 
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use godot::prelude::*;
@@ -39,6 +41,28 @@ struct ShogiCoreExt;
 #[gdextension]
 unsafe impl ExtensionLibrary for ShogiCoreExt {}
 
+/// Ends a search from another thread. A separate object, because any call to
+/// a `ShogiCore` waits until its search is over. For one use: make a new one
+/// per search or batch of searches, then there is nothing to reset.
+#[derive(GodotClass)]
+#[class(init, base=RefCounted)]
+pub struct SearchStop {
+    flag: Arc<AtomicBool>,
+}
+
+#[godot_api]
+impl SearchStop {
+    #[func]
+    fn request(&self) {
+        self.flag.store(true, Ordering::Relaxed);
+    }
+
+    #[func]
+    fn is_requested(&self) -> bool {
+        self.flag.load(Ordering::Relaxed)
+    }
+}
+
 #[derive(GodotClass)]
 #[class(base=RefCounted)]
 pub struct ShogiCore {
@@ -54,6 +78,8 @@ pub struct ShogiCore {
     last_think_kept: u32,
     /// The last `think_sampled` search, for the next one to start from.
     kept: Option<KeptTree>,
+    /// Set by `stop_with`; ends the searches of this core early.
+    stop: Arc<AtomicBool>,
 }
 
 #[godot_api]
@@ -67,6 +93,7 @@ impl IRefCounted for ShogiCore {
             last_think_playouts: 0,
             last_think_kept: 0,
             kept: None,
+            stop: Arc::default(),
         }
     }
 }
@@ -463,6 +490,14 @@ impl ShogiCore {
         out
     }
 
+    /// Let `stop` end the searches from now on (`think_sampled` and
+    /// `suggest_moves_mcts`): each then returns within about one playout, with
+    /// whatever it has. Call it before the search starts.
+    #[func]
+    fn stop_with(&mut self, stop: Gd<SearchStop>) {
+        self.stop = stop.bind().flag.clone();
+    }
+
     /// MCTS-backed move suggestions for 先生 (teacher) mode. Runs a full
     /// search for `playouts` iterations, then returns the top `top_k` root
     /// moves sorted by visit count. Each dict has the same fields as
@@ -479,6 +514,7 @@ impl ShogiCore {
         let n = playouts.max(1) as u32;
         let k = top_k.max(1) as usize;
         let mut searcher = Searcher::new(nn);
+        searcher.stop_on(&self.stop);
         // Temperature is irrelevant for suggestions — we only consume the
         // populated tree, not the sampled move.
         let _ = searcher.sample_move(&mut self.board, n, 0.0, time_limit(time_limit_ms));
@@ -558,6 +594,7 @@ impl ShogiCore {
             return Variant::nil();
         };
         let mut searcher = Searcher::new(nn);
+        searcher.stop_on(&self.stop);
         searcher.set_threads(threads.clamp(1, 16) as usize);
         if let Some(kept) = self.kept.take() {
             searcher.resume(kept, &self.board);

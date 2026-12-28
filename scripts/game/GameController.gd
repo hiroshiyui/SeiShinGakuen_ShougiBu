@@ -75,6 +75,8 @@ const SPEECH_FADE_SEC := 0.25
 @onready var _close_suggestions_btn: Button = %CloseSuggestionsButton
 
 var _think_thread: Thread
+# Ends the running AI or 先生 search early (see _join_workers).
+var _search_stop: RefCounted = null
 # Opponent portrait expressions (see CharacterProfile.portrait_dir).
 # The AI looks happy / worried when the search rates its own move above
 # / below these win rates, and neutral in between.
@@ -116,7 +118,7 @@ var _gameover_comment: Label = null
 var _gameover_review_btn: Button = null
 var _gameover_kif_path: String = ""
 var _comment_thread: Thread = null
-var _comment_cancel: bool = false
+var _comment_stop: RefCounted = null
 var _comment_ply: int = -1
 var _portrait_fade: TextureRect = null
 var _portrait_fade_tween: Tween = null
@@ -617,12 +619,15 @@ func _expression_for_win_rate(win_rate: float) -> String:
 		return "worried"
 	return "neutral"
 
+func _blend_mood(win_rate: float) -> void:
+	_mood_win_rate = win_rate if _mood_win_rate < 0.0 \
+		else lerpf(_mood_win_rate, win_rate, EXPR_WIN_RATE_BLEND)
+
 # Face after an AI move: the running mood, lifted to happy when the
 # move it just played gives check and it isn't already in trouble.
 func _expression_after_ai_move(win_rate: float) -> String:
 	if win_rate >= 0.0:
-		_mood_win_rate = win_rate if _mood_win_rate < 0.0 \
-			else lerpf(_mood_win_rate, win_rate, EXPR_WIN_RATE_BLEND)
+		_blend_mood(win_rate)
 	var expr := _expression_for_win_rate(_mood_win_rate if win_rate >= 0.0 else -1.0)
 	if expr == "neutral" and bool(_core.is_check()):
 		expr = "happy"
@@ -807,6 +812,7 @@ func _maybe_start_ai_turn() -> void:
 	_undo_btn.disabled = true
 	_teacher_btn.disabled = true
 	_history_btn.disabled = true
+	_arm_search_stop()
 	_think_thread = Thread.new()
 	_think_thread.start(_run_ai_think.bind(params))
 
@@ -1317,23 +1323,24 @@ func _start_gameover_comment() -> void:
 		_gameover_comment.text = "加藤先生「大きな悪手のない、良い将棋でした。」"
 		return
 	_gameover_comment.text = "加藤先生が検討中…"
-	_comment_cancel = false
+	_comment_stop = ClassDB.instantiate("SearchStop")
 	_comment_thread = Thread.new()
 	_comment_thread.start(_run_gameover_comment.bind(
-		_core.move_log_packed(), candidates, Settings.model_absolute_path()))
+		_core.move_log_packed(), candidates, Settings.model_absolute_path(), _comment_stop))
 
 # Worker thread: analyses each candidate move on a private ShogiCore
 # and returns the worst one as an Analyzer entry (with `ply`), or {}.
 func _run_gameover_comment(packed: PackedInt32Array, candidates: Array[int],
-		model_path: String) -> Dictionary:
+		model_path: String, stop: RefCounted) -> Dictionary:
 	var core: Object = ClassDB.instantiate("ShogiCore")
+	core.stop_with(stop)
 	if model_path == "" or not bool(core.load_model(model_path)):
 		return {}
 	var analyses: Array = []
 	analyses.resize(packed.size())
 	analyses.fill({})
 	for ply in candidates:
-		if _comment_cancel:
+		if stop.is_requested():
 			return {}
 		analyses[ply - 1] = Analyzer.analyze_ply(core, packed, ply - 1)
 	return Analyzer.biggest_mistake(analyses, not Settings.ai_plays_gote())
@@ -1341,7 +1348,7 @@ func _run_gameover_comment(packed: PackedInt32Array, candidates: Array[int],
 func _finish_gameover_comment() -> void:
 	var worst: Dictionary = _comment_thread.wait_to_finish()
 	_comment_thread = null
-	if _comment_cancel or not _game_over:
+	if not _game_over:
 		return
 	if worst.is_empty():
 		_gameover_comment.text = "加藤先生「大きな悪手のない、良い将棋でした。」"
@@ -1359,8 +1366,8 @@ func _finish_gameover_comment() -> void:
 # Abandon a running comment analysis and join its thread (at most one
 # search away) so the scene can restart or tear down cleanly.
 func _stop_gameover_comment() -> void:
-	_comment_cancel = true
 	if _comment_thread != null:
+		_comment_stop.request()
 		_comment_thread.wait_to_finish()
 		_comment_thread = null
 
@@ -1462,6 +1469,12 @@ func _on_undo() -> void:
 	for ply in _ai_evals.keys():
 		if int(ply) > int(_core.move_log_size()):
 			_ai_evals.erase(ply)
+	# The mood came partly from the moves just taken back.
+	_mood_win_rate = -1.0
+	var plies: Array = _ai_evals.keys()
+	plies.sort()
+	for ply in plies:
+		_blend_mood(float(_ai_evals[ply]))
 	_clear_selection()
 	_refresh_all()
 	_refresh_last_move_hint()
@@ -1581,10 +1594,13 @@ func _back_to_title() -> void:
 		NetSession.close("abort" if NetSession.in_game else "")
 	SceneTransition.go_to("res://scenes/MainMenu.tscn")
 
-# Join every search thread before touching _core or tearing down the
-# scene. is_started() also catches a worker that has finished but has
+# Stop and join every search thread before touching _core or tearing down
+# the scene. Without the stop this would freeze the screen for as long as
+# the AI still wants to think. is_started() also catches a worker that has finished but has
 # not been joined yet; abandoning its handle would leak.
 func _join_workers() -> void:
+	if _search_stop != null:
+		_search_stop.request()
 	for worker: Thread in [_think_thread, _teacher_thread]:
 		if worker != null and worker.is_started():
 			worker.wait_to_finish()
@@ -1594,6 +1610,11 @@ func _join_workers() -> void:
 	if _teacher_thinking:
 		_hide_teacher_bubble()
 	_teacher_thinking = false
+
+# Call before starting a search on _core, while it is still free.
+func _arm_search_stop() -> void:
+	_search_stop = ClassDB.instantiate("SearchStop")
+	_core.stop_with(_search_stop)
 
 func _on_quit_confirmed() -> void:
 	# A finished game already has its result and KIF; the exit button
@@ -1743,8 +1764,13 @@ func _on_teacher_pressed() -> void:
 	_history_btn.disabled = true
 	_jishogi_btn.visible = false
 	var dials: Dictionary = Settings.ai_base_dials()
+	_arm_search_stop()
 	_teacher_thread = Thread.new()
-	_teacher_thread.start(_run_teacher_think.bind(int(dials["playouts"]), int(dials["time_limit_ms"])))
+	_teacher_thread.start(_run_teacher_think.bind(
+		mini(int(dials["playouts"]), TEACHER_MAX_PLAYOUTS), int(dials["time_limit_ms"])))
+
+# Lv 8's own playouts would make every hint take her whole time limit.
+const TEACHER_MAX_PLAYOUTS := 128
 
 func _run_teacher_think(playouts: int, time_limit_ms: int) -> Variant:
 	return _core.suggest_moves_mcts(3, playouts, time_limit_ms)

@@ -36,7 +36,7 @@ var _breath_tween: Tween = null
 # Whole-game analysis runs on this worker with its own ShogiCore, so the
 # screen stays responsive. Progress is a plain int the UI polls.
 var _analysis_thread: Thread = null
-var _analysis_cancel: bool = false
+var _analysis_stop: RefCounted = null
 var _analysis_progress: int = 0
 # Shown instead of the analysis line when the file can't be read or
 # replayed; empty when all is well.
@@ -116,10 +116,10 @@ func _pop_back() -> void:
 func _exit_tree() -> void:
 	_stop_analysis()
 
-# Abandon a running analysis and join its thread (at most one search away).
+# Abandon a running analysis and join its thread (at most one playout away).
 func _stop_analysis() -> void:
-	_analysis_cancel = true
 	if _analysis_thread != null:
+		_analysis_stop.request()
 		_analysis_thread.wait_to_finish()
 		_analysis_thread = null
 		_analyzing = false
@@ -227,10 +227,10 @@ func _on_analyze() -> void:
 	_next_btn.disabled = true
 	_last_btn.disabled = true
 
-	_analysis_cancel = false
+	_analysis_stop = ClassDB.instantiate("SearchStop")
 	_analysis_progress = 0
 	_analysis_thread = Thread.new()
-	_analysis_thread.start(_run_analysis.bind(_packed, Settings.model_absolute_path()))
+	_analysis_thread.start(_run_analysis.bind(_packed, Settings.model_absolute_path(), _analysis_stop))
 
 const _ANALYZING_COLOR := Color(0.55, 1.0, 0.65, 1)
 const _BREATH_HALF_SEC := 0.8   # one inhale (or exhale); a full breath is 1.6 s
@@ -273,15 +273,16 @@ func _set_analyze_text_alpha(a: float) -> void:
 
 # Worker thread. Returns one entry per move, or null when the model
 # could not be loaded or the analysis was cancelled.
-func _run_analysis(packed: PackedInt32Array, model_path: String) -> Variant:
+func _run_analysis(packed: PackedInt32Array, model_path: String, stop: RefCounted) -> Variant:
 	var core: Object = ClassDB.instantiate("ShogiCore")
+	core.stop_with(stop)
 	if model_path == "" or not bool(core.load_model(model_path)):
 		return null
 	var out: Array = []
 	out.resize(packed.size())
 	out.fill({})
 	for n in packed.size():
-		if _analysis_cancel:
+		if stop.is_requested():
 			return null
 		out[n] = Analyzer.analyze_ply(core, packed, n)
 		_analysis_progress = n + 1

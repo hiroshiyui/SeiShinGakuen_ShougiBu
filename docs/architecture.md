@@ -123,6 +123,11 @@ Square._gui_input(touch)                                  — UI tap
                           └─> (same path as human commit above)
 ```
 
+Leaving the game, resigning or restarting must join the search thread
+first. `_join_workers` therefore requests its `SearchStop`, a small object
+shared with the search, which then ends within about one playout. It is
+separate from `ShogiCore` because any call to a core waits for its search.
+
 ## Opponent expressions
 
 The opponent's avatar strip, between their 持ち駒 row and the board, is

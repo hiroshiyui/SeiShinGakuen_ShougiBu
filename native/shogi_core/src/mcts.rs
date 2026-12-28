@@ -131,8 +131,6 @@ impl<'a> Searcher<'a> {
 
     /// End the search early once `flag` is set from another thread. Like
     /// the time limit, it is checked between playouts, after the first.
-    /// Used by the USI engine (`native/usi_engine`), not by the app.
-    #[allow(dead_code)]
     pub fn stop_on(&mut self, flag: &'a AtomicBool) {
         self.stop = Some(flag);
     }
