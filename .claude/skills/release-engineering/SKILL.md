@@ -13,7 +13,7 @@ You are performing release engineering tasks for **清正学園将棋部** (SeiS
 The release infrastructure is real and tested — confirm anything that looks ambiguous against the actual files rather than this skill. The previous release (`git describe --tags --abbrev=0`, and its `chore(release):` commit via `git show <tag> --stat`) is the best template for what a release touches.
 
 - **Build pipeline.** [`tools/build_all.sh`](../../tools/build_all.sh) drives everything (Rust desktop + Android cross-compile, font subsets, Godot export). Flags: `--release` for a signed APK, `--skip-{desktop,android,fonts,apk}`, `--test` for `cargo test`, `--linux` for the Linux AppImages. (`--aab` produces a Play-Store-only artefact we don't ship — leave it alone.)
-- **Linux AppImage** (since 1.1.1, [ADR-0013](../../docs/adr/0013-linux-appimage-secondary-target.md)). `--linux` builds the portable x86_64 `.so` in a glibc-2.31 podman container, exports the `Linux x86_64` preset, smoke-runs it headless, and packs `build/seishingakuen-v<X.Y.Z>-x86_64.AppImage` + `.sha256`. arm64 is not shipped (the sub-scripts keep `--arch arm64`). Unsigned by design; the `.sha256` is the integrity story. Tooling pinned in `tools/appimage/appimage.lock`. Details: [`docs/linux-build.md`](../../docs/linux-build.md). **itch.io stays Android-only** — Linux files go to GitHub Releases only.
+- **Linux AppImage** (since 1.1.1, [ADR-0013](../../docs/adr/0013-linux-appimage-secondary-target.md)). `--linux` builds the portable x86_64 `.so` in a glibc-2.31 podman container, exports the `Linux x86_64` preset, smoke-runs it headless, and packs `build/seishingakuen-v<X.Y.Z>-x86_64.AppImage` + `.sha256`. arm64 is not shipped (the sub-scripts keep `--arch arm64`). Unsigned by design; the `.sha256` is the integrity story. Tooling pinned in `tools/appimage/appimage.lock`. Details: [`docs/linux-build.md`](../../docs/linux-build.md). The same AppImage goes to GitHub Releases and, since 1.2.0, itch.io.
 - **Versioning.** Three fields, kept in sync by the release commit:
   - `version/code` and `version/name` in [`export_presets.cfg`](../../export_presets.cfg) (`[preset.0.options]`) — what Android sees; `version/name` also suffixes the output filename.
   - `config/version` in [`project.godot`](../../project.godot) — the runtime source for the on-screen `v<X.Y.Z>` badge on the main menu.
@@ -74,7 +74,7 @@ Confirm at each step that's user-visible.
 10. **Release commit + tag** (see "Git Conventions"). Commit exactly: `export_presets.cfg`, `project.godot`, `CHANGELOG.md`, `docs/release-notes/<X.Y.Z>.md`, `fastlane/metadata/android/ja/changelogs/<code>.txt`, `fastlane/metadata/android/en-US/changelogs/<code>.txt`.
 11. **Push** only after explicit confirmation: `git push origin main && git push origin <X.Y.Z>`.
 12. **Publish the GitHub Release** (see below) — confirm first.
-13. **itch.io** — once the GitHub Release is live, use the `publish-to-itch-dot-io` skill: it verifies the APK, then the user uploads it by hand in the web UI.
+13. **itch.io** — once the GitHub Release is live, use the `publish-to-itch-dot-io` skill: it verifies the APK and AppImage, then the user uploads them by hand in the web UI.
 
 ### Git Conventions
 
@@ -178,6 +178,6 @@ The keystore is irreplaceable: every release of this package id must carry the s
 - **Confirm before any push, tag push, GitHub Release, or anything public.**
 - **Never ship a debug-signed APK.** `CN=Godot` in `apksigner` output = stop.
 - **`version/code` only goes up**, and all three version fields move together.
-- **Same binary everywhere.** itch.io gets the exact APK attached to the GitHub Release (the itch skill checks the SHA-256). AppImages are GitHub-only.
+- **Same binary everywhere.** itch.io gets the exact APK and AppImage attached to the GitHub Release (the itch skill checks the SHA-256).
 - **Never package a host-built `.so` into an AppImage.** The glibc gate in both Linux scripts exists for this; if it trips, rebuild with `tools/build_linux_native.sh` and re-export.
 - **Report device side effects honestly** — an uninstall during smoke-testing wipes the user's on-device save; say so.

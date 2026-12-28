@@ -10,12 +10,13 @@
 | 窓口 | URL | 対象 | 備考 |
 |---|---|---|---|
 | GitHub Releases | https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases | 技術寄りユーザー、開発者 | 一次配布。SHA-256 ハッシュとリリースノート全文を併載。 |
-| itch.io | https://hiroshiyui.itch.io/seishingakuen-shougibu | 海外含む indie / Godot コミュニティ | プラットフォームタグ `Android`、日本語ページ。 |
+| itch.io | https://hiroshiyui.itch.io/seishingakuen-shougibu | 海外含む indie / Godot コミュニティ | プラットフォームタグ `Android` と `Linux`、日本語ページ。 |
 | F-Droid | https://f-droid.org/ja/packages/org.seishingakuen.shougibu/ | F-Droid 利用者 | リリースタグから自動でビルド・更新される。掲載文・スクリーンショット・更新履歴は `fastlane/metadata/android/` から読まれる。 |
 
-Linux デスクトップ版（AppImage、x86_64、1.1.1 から）は **GitHub Releases
-のみ**で配布する。署名は無く、`.sha256` ファイルで整合性を確認する。
-itch.io への Linux アップロードは当面行わない（ADR-0013）。
+Linux デスクトップ版（AppImage、x86_64、1.1.1 から）は GitHub Releases と、
+1.2.0 からは itch.io でも同じファイルを配布する（ADR-0013）。署名は無く、
+GitHub Releases の `.sha256` ファイルで整合性を確認する。F-Droid は
+Android 版だけ。
 
 このドキュメントは itch.io 出品時にコピー＆ペーストするための原稿を
 集約している。リリース毎にここを更新してから itch.io に反映する運用
@@ -27,7 +28,7 @@ itch.io への Linux アップロードは当面行わない（ADR-0013）。
 
 - **タイトル**: 清正学園将棋部
 - **キャッチコピー（80 字以内）**: オフラインで遊べる本将棋。Bonanza 方式の AI と 8 人の対戦相手。
-- **対応プラットフォーム**: Android 7.0 (API 24) 以降 / arm64-v8a。Linux (glibc 2.31 以降、x86_64) は GitHub Releases のみ
+- **対応プラットフォーム**: Android 7.0 (API 24) 以降 / arm64-v8a。Linux は glibc 2.31 以降 / x86_64（GitHub Releases と itch.io）
 - **言語**: 日本語
 - **ライセンス**: GPL-3.0-or-later
 - **価格**: ¥0（無料配布）
@@ -68,14 +69,21 @@ itch.io の Details → Description 欄は Markdown を解釈しないため、
 
 ◎動作環境
 
-Android 7.0（API 24）以降 / arm64-v8a。
+Android 版: Android 7.0（API 24）以降 / arm64-v8a。
+Linux 版: glibc 2.31 以降の x86_64 環境（Ubuntu 20.04 / Debian 11 以降）。
 
-◎インストール手順
+◎インストール手順（Android）
 
 1. APK をダウンロード。
 2. 端末の「設定」→「セキュリティ」→「提供元不明のアプリのインストールを許可」（Android のバージョンにより場所が異なります）。
 3. ダウンロードしたファイルをタップしてインストール。
 4. （任意）GitHub Releases の SHA-256 ハッシュと照合すると、改変されていない正規の APK であることを確認できます。
+
+◎起動方法（Linux）
+
+1. AppImage をダウンロード。
+2. ファイルに実行権限を付ける（chmod +x seishingakuen-v*-x86_64.AppImage）。
+3. ダブルクリック、またはターミナルから起動。インストールは不要です。
 
 ◎ライセンスとソースコード
 
@@ -88,7 +96,7 @@ https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/issues
 
 **Genre**: Strategy
 **Classification**: Game
-**Platforms**: Android
+**Platforms**: Android, Linux
 **Tags**: `shogi`, `board-game`, `japanese`, `godot`, `singleplayer`, `local-multiplayer`, `ai-opponent`, `offline`, `android`
 **Language**: Japanese
 **Pricing**: No payments (free download)
@@ -100,4 +108,4 @@ https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/issues
 1. GitHub Releases に v\<X.Y.Z> をタグ付けで公開（一次配布）。APK と `.idsig` に加え、`seishingakuen-v<X.Y.Z>-x86_64.AppImage` とその `.sha256` を添付する。
 2. リリースノートと SHA-256 を `docs/release-notes/<X.Y.Z>.md` に反映。
 3. このドキュメントの「主な特徴」が変わっていれば該当箇所を更新。
-4. itch.io の Edit game → Uploads で新しい APK をアップロード（Android にチェック）、旧バージョンは「Hide this file」で非表示にする（Claude Code では `publish-to-itch-dot-io` スキルが手順を案内）。Devlog にバージョン更新を投稿（任意だがフォロワー通知が出る）。
+4. itch.io の Edit game → Uploads で新しい APK（Android にチェック）と AppImage（Linux にチェック）をアップロード、旧バージョンは「Hide this file」で非表示にする（Claude Code では `publish-to-itch-dot-io` スキルが手順を案内）。Devlog にバージョン更新を投稿（任意だがフォロワー通知が出る）。

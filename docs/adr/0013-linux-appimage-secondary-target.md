@@ -134,3 +134,10 @@ renders at 60 % instead of 75 %, which is still comfortable at desktop
 viewing distance. A compact menu for short aspect ratios was rejected:
 it would also change 16:9 Android phones and tablets for a desktop-only
 issue.
+
+## Amendment: also on itch.io, from 1.2.0 (2026-12-28)
+
+The maintainer put the x86_64 AppImage on the itch.io page together with
+the 1.2.0 APK, so point 7 no longer holds. It is the same file as on
+GitHub Releases, which stays the primary channel and carries the
+`.sha256`. F-Droid remains Android-only.

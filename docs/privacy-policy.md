@@ -109,7 +109,7 @@ any server.
 
 The Android application is distributed through F-Droid, GitHub
 Releases and itch.io, and the Linux version (an AppImage) through
-GitHub Releases. It is not distributed through Google Play. The
+GitHub Releases and itch.io. It is not distributed through Google Play. The
 privacy practices described here apply to every channel and both
 platforms.
 
@@ -224,7 +224,7 @@ Linux 版には独自の権限の仕組みはありません。ネットワー�
 ### 配布
 
 Android 版は F-Droid、GitHub Releases、itch.io で、Linux 版
-(AppImage)は GitHub Releases で配布しています。Google Play では
+(AppImage)は GitHub Releases と itch.io で配布しています。Google Play では
 配布していません。本ポリシーに記載したプライバシーの取り扱いは、
 すべての配布経路と両方のプラットフォームに適用されます。
 

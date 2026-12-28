@@ -13,7 +13,7 @@ Bonanza 方式で学習した AI 対局相手は端末内（オフライン）�
 - **[F-Droid](https://f-droid.org/ja/packages/org.seishingakuen.shougibu/)**
   — F-Droid クライアントから入手すると自動で更新通知が届く。
 - **[itch.io](https://hiroshiyui.itch.io/seishingakuen-shougibu)**
-  — 日本語ストアページから APK を直接ダウンロード。フォロー登録で
+  — 日本語ストアページから APK や Linux 版を直接ダウンロード。フォロー登録で
   更新通知が受け取れる。
 - **[GitHub Releases](https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases)**
   — リリースノート全文と SHA-256 ハッシュ付きの一次配布窓口。
@@ -25,11 +25,11 @@ F-Droid 版は F-Droid 側がソースからビルドして独自の鍵で署名
 Android 7.0（API 24）以降 / arm64-v8a。Google Play ストアは方針として
 対象外。
 
-**Linux デスクトップ版**は GitHub Releases にのみ AppImage として同梱
-（`seishingakuen-v<X.Y.Z>-x86_64.AppImage`、1.1.1 から）。`chmod +x`
+**Linux デスクトップ版**は GitHub Releases と itch.io で AppImage として配布
+（`seishingakuen-v<X.Y.Z>-x86_64.AppImage`）。`chmod +x`
 して実行するだけで、インストール不要。glibc 2.31 以降（Ubuntu 20.04 /
-Debian 11 以降）の x86_64 環境で動作する。`.sha256` ファイルで整合性を
-確認できる。
+Debian 11 以降）の x86_64 環境で動作する。GitHub Releases の
+`.sha256` ファイルで整合性を確認できる。
 
 ## スクリーンショット
 
