@@ -62,8 +62,9 @@ impl Go {
             }
             let main = main.unwrap_or(0);
             // Never plan past what is on the clock for this move.
-            let available = (main + self.byoyomi + self.inc[side]).saturating_sub(MARGIN_MS);
-            (main / MOVES_TO_GO + self.byoyomi + self.inc[side]).min(available)
+            let extra = self.byoyomi.saturating_add(self.inc[side]);
+            let available = main.saturating_add(extra).saturating_sub(MARGIN_MS);
+            (main / MOVES_TO_GO).saturating_add(extra).min(available)
         };
         Some(Duration::from_millis(ms.max(1)))
     }
@@ -84,6 +85,8 @@ mod tests {
         assert_eq!(ms("btime 400000 wtime 80000 byoyomi 0", true), Some(2_000));
         assert_eq!(ms("btime 0 wtime 0 binc 5000 winc 5000", false), Some(4_700));
         assert_eq!(ms("movetime 1000", false), Some(700));
+        let huge = i64::MAX;
+        assert!(ms(&format!("btime {huge} binc {huge} byoyomi {huge}"), false) > Some(1_000_000));
         assert_eq!(ms("btime -50 wtime 0 byoyomi 0", false), Some(1));
     }
 

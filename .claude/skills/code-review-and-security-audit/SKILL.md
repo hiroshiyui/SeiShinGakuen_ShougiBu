@@ -64,7 +64,7 @@ Things you **don't** need to audit (don't waste time):
 
 ### Rust side (`native/shogi_core/`)
 
-- **No `unsafe` without a paragraph of justification.** None today. Adding any deserves a code-review eyeball and an inline rationale, not just a `// SAFETY:` token.
+- **No `unsafe` without a paragraph of justification.** Today only the core pinning in `cores.rs` and the usual `#[gdextension]` entry point. Adding any more deserves a code-review eyeball and an inline rationale, not just a `// SAFETY:` token.
 - **Borrow safety across the FFI.** godot-rust's `Gd<T>` / `WithBaseField` machinery enforces single-mut at runtime; if a `#[func]` takes `&mut self`, GDScript must not call other `&self` methods on the same instance from a different thread. Review any new `#[func]` for whether it stays internally consistent (e.g. `suggest_moves_mcts` runs MCTS internally; `hand` only reads).
 - **Encoder + move-index changes.** [`encode.rs`](../../native/shogi_core/src/encode.rs) and [`move_index.rs`](../../native/shogi_core/src/move_index.rs) are byte-parity-tested. Any diff here must be paired with regenerated fixtures (`tools/gen_fixtures.py`) and a passing `cargo test`. **Reject** the change otherwise.
 - **`apply_move` / `undo_move` symmetry.** Every state mutation `apply_move` performs (square, hand, side-to-move, log, position counts) must be perfectly reversed by `undo_move`. MCTS pushes thousands of (apply, undo) cycles per playout — a 1-in-1000 desync still shows up.
