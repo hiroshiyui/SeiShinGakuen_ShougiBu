@@ -96,7 +96,10 @@ func _build_row(entry: Dictionary) -> Control:
 	open_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	open_btn.custom_minimum_size = Vector2(0, 120)
 	open_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	open_btn.add_theme_font_size_override("font_size", 24)
+	# 22 fits our longest character name. A longer one (a device name from
+	# 通信対戦) ends in "…" instead of pushing 削除 off the screen.
+	open_btn.add_theme_font_size_override("font_size", 22)
+	open_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	open_btn.pressed.connect(_on_open.bind(entry.path))
 	row.add_child(open_btn)
 
