@@ -78,6 +78,8 @@ pub struct ShogiCore {
     last_think_kept: u32,
     /// The last `think_sampled` search, for the next one to start from.
     kept: Option<KeptTree>,
+    /// Set by `set_suggest_threads`.
+    suggest_threads: usize,
     /// Set by `stop_with`; ends the searches of this core early.
     stop: Arc<AtomicBool>,
 }
@@ -93,6 +95,7 @@ impl IRefCounted for ShogiCore {
             last_think_playouts: 0,
             last_think_kept: 0,
             kept: None,
+            suggest_threads: 1,
             stop: Arc::default(),
         }
     }
@@ -498,6 +501,13 @@ impl ShogiCore {
         self.stop = stop.bind().flag.clone();
     }
 
+    /// Positions `suggest_moves_mcts` evaluates at a time from now on (1 at
+    /// first), see `search_threads`.
+    #[func]
+    fn set_suggest_threads(&mut self, threads: i64) {
+        self.suggest_threads = threads.clamp(1, 16) as usize;
+    }
+
     /// MCTS-backed move suggestions for 先生 (teacher) mode. Runs a full
     /// search for `playouts` iterations, then returns the top `top_k` root
     /// moves sorted by visit count. Each dict has the same fields as
@@ -515,6 +525,7 @@ impl ShogiCore {
         let k = top_k.max(1) as usize;
         let mut searcher = Searcher::new(nn);
         searcher.stop_on(&self.stop);
+        searcher.set_threads(self.suggest_threads);
         // Temperature is irrelevant for suggestions — we only consume the
         // populated tree, not the sampled move.
         let _ = searcher.sample_move(&mut self.board, n, 0.0, time_limit(time_limit_ms));

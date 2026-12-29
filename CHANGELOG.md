@@ -8,6 +8,10 @@ All notable changes to this project. Format follows
 
 ## [Unreleased]
 
+### Changed
+- 終局後の加藤先生のひと言を待つ間、先生の顔と動く「検討中」を表示する。
+  2 つのコアで検討するので、ひと言も早く出る。
+
 ## [1.2.1] — 2026-12-30
 
 ### Changed

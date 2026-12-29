@@ -115,6 +115,9 @@ const COMMENT_MAX_CANDIDATES := 3
 const COMMENT_MIN_JUMP := 0.08
 var _ai_evals: Dictionary = {}
 var _gameover_comment: Label = null
+# 加藤先生's portrait with the comment below it.
+var _gameover_comment_box: VBoxContainer = null
+var _comment_since_msec: int = 0
 var _gameover_review_btn: Button = null
 var _gameover_kif_path: String = ""
 var _comment_thread: Thread = null
@@ -249,15 +252,25 @@ func _ready() -> void:
 	_gameover_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_gameover_label.custom_minimum_size.x = 560
 	gameover_box.add_child(_gameover_label)
+	_gameover_comment_box = VBoxContainer.new()
+	_gameover_comment_box.add_theme_constant_override("separation", 8)
+	_gameover_comment_box.visible = false
+	var teacher_portrait := RoundedPortrait.new()
+	teacher_portrait.texture = _teacher_btn.icon
+	teacher_portrait.custom_minimum_size = Vector2(96, 96)
+	teacher_portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_gameover_comment_box.add_child(teacher_portrait)
 	_gameover_comment = Label.new()
 	_gameover_comment.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gameover_comment.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# Room for three lines up front so the dialog doesn't jump when the
 	# comment arrives.
-	_gameover_comment.custom_minimum_size = Vector2(560, 96)
+	_gameover_comment.custom_minimum_size = Vector2(560, 132)
+	# Hidden dots keep their place, so the line stays still as they cycle.
+	_gameover_comment.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	_gameover_comment.add_theme_color_override("font_color", Color(0.98, 0.85, 0.45, 1))
-	_gameover_comment.visible = false
-	gameover_box.add_child(_gameover_comment)
+	_gameover_comment_box.add_child(_gameover_comment)
+	gameover_box.add_child(_gameover_comment_box)
 	_gameover_review_btn = _gameover_dialog.add_button("検討", false, "review")
 	_gameover_review_btn.visible = false
 	_gameover_dialog.custom_action.connect(_on_gameover_action)
@@ -816,6 +829,10 @@ func _maybe_start_ai_turn() -> void:
 	_think_thread = Thread.new()
 	_think_thread.start(_run_ai_think.bind(params))
 
+func _ai_threads() -> int:
+	var threads: int = Settings.ai_threads()
+	return threads if threads > 0 else int(_core.search_threads())
+
 # Same natural-pause delay the MCTS path uses so a book-driven move
 # doesn't snap onto the board instantly while the human is still
 # absorbing their last move.
@@ -831,9 +848,7 @@ func _run_book_move_with_pause(mv: Dictionary) -> void:
 		_set_opponent_expression("neutral")
 
 func _run_ai_think(params: Dictionary) -> Variant:
-	var threads: int = Settings.ai_threads()
-	if threads <= 0:
-		threads = _core.search_threads()
+	var threads := _ai_threads()
 	var playouts := CharacterProfile.playouts_with_threads(int(params["playouts"]), threads)
 	var temperature: float = params["temperature"]
 	var limit_ms: int = params["time_limit_ms"]
@@ -851,8 +866,11 @@ func _process(_delta: float) -> void:
 		_place_player_speech()
 	if _teacher_bubble.modulate.a > 0.0:
 		_update_teacher_bubble()
-	if _comment_thread != null and not _comment_thread.is_alive():
-		_finish_gameover_comment()
+	if _comment_thread != null:
+		if _comment_thread.is_alive():
+			_update_comment_placeholder()
+		else:
+			_finish_gameover_comment()
 	if _teacher_thinking and _teacher_thread != null and not _teacher_thread.is_alive():
 		_finish_teacher_think()
 		return
@@ -1314,26 +1332,41 @@ func _comment_candidates() -> Array[int]:
 
 func _start_gameover_comment() -> void:
 	_comment_ply = -1
-	_gameover_comment.visible = false
+	_gameover_comment.visible_characters = -1
+	_gameover_comment_box.visible = false
 	if not _ai_enabled or _ai_evals.size() < 2:
 		return
 	var candidates := _comment_candidates()
-	_gameover_comment.visible = true
+	_gameover_comment_box.visible = true
 	if candidates.is_empty():
 		_gameover_comment.text = "加藤先生「大きな悪手のない、良い将棋でした。」"
 		return
-	_gameover_comment.text = "加藤先生が検討中…"
+	_gameover_comment.text = _COMMENT_THINKING
+	_comment_since_msec = Time.get_ticks_msec()
+	_update_comment_placeholder()
 	_comment_stop = ClassDB.instantiate("SearchStop")
 	_comment_thread = Thread.new()
 	_comment_thread.start(_run_gameover_comment.bind(
-		_core.move_log_packed(), candidates, Settings.model_absolute_path(), _comment_stop))
+		_core.move_log_packed(), candidates, Settings.model_absolute_path(), _comment_stop,
+		mini(_ai_threads(), COMMENT_MAX_THREADS)))
+
+const _COMMENT_THINKING := "加藤先生が検討中..."
+# These searches are short, and more threads would mostly repeat each other.
+const COMMENT_MAX_THREADS := 2
+
+# Cycles the dots, so it shows that she is still at it.
+func _update_comment_placeholder() -> void:
+	_gameover_comment.visible_characters = -1 if Settings.reduce_motion else \
+		_COMMENT_THINKING.length() - 2 \
+			+ ((Time.get_ticks_msec() - _comment_since_msec) / _TEACHER_DOT_MSEC) % 3
 
 # Worker thread: analyses each candidate move on a private ShogiCore
 # and returns the worst one as an Analyzer entry (with `ply`), or {}.
 func _run_gameover_comment(packed: PackedInt32Array, candidates: Array[int],
-		model_path: String, stop: RefCounted) -> Dictionary:
+		model_path: String, stop: RefCounted, threads: int) -> Dictionary:
 	var core: Object = ClassDB.instantiate("ShogiCore")
 	core.stop_with(stop)
+	core.set_suggest_threads(threads)
 	if model_path == "" or not bool(core.load_model(model_path)):
 		return {}
 	var analyses: Array = []
@@ -1348,6 +1381,7 @@ func _run_gameover_comment(packed: PackedInt32Array, candidates: Array[int],
 func _finish_gameover_comment() -> void:
 	var worst: Dictionary = _comment_thread.wait_to_finish()
 	_comment_thread = null
+	_gameover_comment.visible_characters = -1
 	if not _game_over:
 		return
 	if worst.is_empty():
