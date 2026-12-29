@@ -1,0 +1,2 @@
+• Stronger AI: it reads the promising moves deeper, with the same amount of reading.
+• In a bad position, it wastes less effort on unlikely moves.

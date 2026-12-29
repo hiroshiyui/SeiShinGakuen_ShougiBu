@@ -8,10 +8,15 @@ All notable changes to this project. Format follows
 
 ## [Unreleased]
 
+## [1.2.1] — 2026-12-30
+
 ### Changed
 - AI の読みを改善。まだ読んでいない手を、今の局面より少し悪いと仮定する
   ようにした（FPU）。有力な手をより深く読むので、同じ読みの量でも
   どの相手も強くなる。モデルは Bonanza v3 のまま。
+
+[Full release notes](./docs/release-notes/1.2.1.md) ·
+[GitHub Release](https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases/tag/1.2.1)
 
 ## [1.2.0] — 2026-12-28
 
@@ -670,7 +675,8 @@ First public release.
 [Full release notes](./docs/release-notes/0.1.1.md) ·
 [GitHub Release](https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases/tag/0.1.1)
 
-[Unreleased]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.0...HEAD
+[Unreleased]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.1...HEAD
+[1.2.1]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.0...1.2.1
 [1.2.0]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.1.4...1.2.0
 [1.1.4]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.1.3...1.1.4
 [1.1.3]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.1.2...1.1.3
