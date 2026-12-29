@@ -412,7 +412,8 @@ Test with `scripts/tests/net_tests.gd` (two sessions over loopback) and
   local ComfyUI); import them as lossy WebP like the existing ones.
   The picker scans the directory at startup via
   `Settings.list_characters()` — no scene edits needed.
-- **Tuning MCTS** — `C_PUCT`, `DIRICHLET_ALPHA`, `DIRICHLET_WEIGHT` in
+- **Tuning MCTS** — `C_PUCT`, `FPU_REDUCTION`, `DIRICHLET_ALPHA`,
+  `DIRICHLET_WEIGHT` in
   [`mcts.rs`](../native/shogi_core/src/mcts.rs).
 - **New UI font** — subset pipeline in
   [`tools/build_font_subsets.py`](../tools/build_font_subsets.py); add

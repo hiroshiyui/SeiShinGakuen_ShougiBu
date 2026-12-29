@@ -23,6 +23,9 @@ use crate::rules::{SennichiteStatus, detect_sennichite, is_check, legal_drops, l
 use crate::types::{Color, Kind, Move, Square};
 
 const C_PUCT: f32 = 1.5;
+/// How much worse than the position itself an untried move is assumed to be,
+/// see `first_play_value`. ShogiDojo's search uses the same number.
+const FPU_REDUCTION: f32 = 0.25;
 const DIRICHLET_ALPHA: f32 = 0.15;
 const DIRICHLET_WEIGHT: f32 = 0.25;
 
@@ -428,18 +431,30 @@ impl<'a> Searcher<'a> {
         if children.is_empty() {
             return None;
         }
-        let sum_n: u32 = children.iter().map(|c| c.node.map(|i| self.nodes[i].n).unwrap_or(0)).sum();
+        let mut sum_n = 0;
+        let mut tried_prior = 0.0;
+        for c in children {
+            let n = c.node.map_or(0, |i| self.nodes[i].n);
+            if n > 0 {
+                sum_n += n;
+                tried_prior += c.prior;
+            }
+        }
         let sqrt_sum = (sum_n as f32).max(1.0).sqrt();
+        // No penalty at the root: it would cancel the Dirichlet noise, which
+        // is there to get unlikely moves tried.
+        let reduction = if node_idx == 0 { 0.0 } else { FPU_REDUCTION };
+        let untried_q = first_play_value(node, tried_prior, reduction);
         let mut best_idx = 0usize;
         let mut best_score = f32::NEG_INFINITY;
         for (i, c) in children.iter().enumerate() {
             let (n_c, q_c) = match c.node {
                 Some(idx) => {
                     let ch = &self.nodes[idx];
-                    let q = if ch.n == 0 { 0.0 } else { -ch.w / ch.n as f32 };
+                    let q = if ch.n == 0 { untried_q } else { -ch.w / ch.n as f32 };
                     (ch.n, q)
                 }
-                None => (0, 0.0),
+                None => (0, untried_q),
             };
             let u = C_PUCT * c.prior * sqrt_sum / (1.0 + n_c as f32);
             let score = q_c + u;
@@ -474,6 +489,18 @@ impl<'a> Searcher<'a> {
             c.prior = (1.0 - DIRICHLET_WEIGHT) * c.prior + DIRICHLET_WEIGHT * dirichlet;
         }
     }
+}
+
+/// The value to assume for a move nobody has tried yet, for the side to move
+/// ("First Play Urgency").
+///
+/// Assuming 0, a draw, goes wrong in a lost position: next to tried moves at
+/// -0.8, every untried one looks like a rescue, and the search spends its
+/// playouts trying them all. So start from the value of the position itself,
+/// and take off more the more of the policy's favourites have been tried.
+fn first_play_value(node: &Node, tried_prior: f32, reduction: f32) -> f32 {
+    let value = if node.n == 0 { 0.0 } else { node.w / node.n as f32 };
+    value - reduction * tried_prior.sqrt()
 }
 
 /// Sampling weight of a root child with `visits` visits: `visits^(1/τ)`.
@@ -599,7 +626,7 @@ mod tests {
     use std::sync::atomic::AtomicBool;
     use std::time::Duration;
 
-    use super::{Searcher, sample_weight};
+    use super::{Child, Node, Searcher, first_play_value, sample_weight};
     use crate::board::Board;
     use crate::nn::NeuralNet;
     use crate::opening_book::{format_usi, parse_usi};
@@ -691,6 +718,37 @@ mod tests {
         let mut again = Searcher::new(&nn);
         again.resume(kept, &later);
         assert_eq!(again.nodes.len(), 1);
+    }
+
+    #[test]
+    fn first_play_value_follows_the_position() {
+        let node = |n, w| Node { n, w, ..Node::new() };
+        assert_eq!(first_play_value(&node(0, 0.0), 0.0, 0.25), 0.0);
+        assert_eq!(first_play_value(&node(4, -2.0), 0.0, 0.25), -0.5);
+        assert_eq!(first_play_value(&node(4, -2.0), 0.64, 0.25), -0.7);
+        assert_eq!(first_play_value(&node(4, 2.0), 0.64, 0.0), 0.5);
+    }
+
+    /// In a lost position, stay with the move the policy likes instead of
+    /// trying every unlikely one.
+    #[test]
+    fn a_lost_position_does_not_make_untried_moves_attractive() {
+        let model = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../models/bonanza.onnx");
+        let nn = NeuralNet::load(&model).expect("load model");
+        let mut s = Searcher::new(&nn);
+        let child = |usi, prior, node| Child { mv: parse_usi(usi).unwrap(), node, prior };
+        // Node 1 is worth -0.8 for its side; its likely move was tried twice.
+        s.nodes.push(Node {
+            n: 3,
+            w: -2.4,
+            children: Some(vec![child("7g7f", 0.9, Some(2)), child("9g9f", 0.02, None)]),
+            terminal_value: None,
+        });
+        s.nodes.push(Node { n: 2, w: 1.6, ..Node::new() });
+        assert_eq!(s.select_child(1), Some(0));
+        // An untried move the policy likes still gets its turn.
+        s.nodes[1].children = Some(vec![child("7g7f", 0.3, Some(2)), child("2g2f", 0.6, None)]);
+        assert_eq!(s.select_child(1), Some(1));
     }
 
     #[test]
