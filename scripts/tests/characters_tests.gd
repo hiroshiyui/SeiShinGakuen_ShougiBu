@@ -28,7 +28,7 @@ func _initialize() -> void:
 	_run("every profile has non-empty id and display_name", _test_required_fields)
 	_run("playouts > 0 and temperature in [0, 2]", _test_strength_dials)
 	_run("several search threads read further", _test_overthink)
-	_run("in trouble, a roll above 3 doubles the thinking", _test_dig_in)
+	_run("in trouble, five moves get triple the thinking", _test_dig_in)
 	_run("levels search deeper and longer than the one below", _test_level_order)
 	_run("moods well-formed and roll_dials stays in range", _test_moods)
 	_run("portrait_dir points at an existing directory", _test_portrait_dirs)
@@ -140,16 +140,23 @@ func _test_overthink() -> String:
 	return ""
 
 func _test_dig_in() -> String:
-	for roll in range(1, 7):
-		if CharacterProfile.digs_in(0.2, roll) != (roll > 3):
-			return "wrong answer for a roll of %d" % roll
-	if not CharacterProfile.digs_in(CharacterProfile.ADVERSE_WIN_RATE, 6):
+	if CharacterProfile.dig_in_moves(CharacterProfile.ADVERSE_WIN_RATE, 0) != 5:
 		return "the threshold itself must count as trouble"
-	if CharacterProfile.digs_in(0.5, 6) or CharacterProfile.digs_in(-1.0, 6):
+	if CharacterProfile.dig_in_moves(0.5, 0) != 0 or CharacterProfile.dig_in_moves(-1.0, 0) != 0:
 		return "dug in without being in trouble"
+	# Five moves in all, although the first one already saves the day.
+	var left := CharacterProfile.dig_in_moves(0.2, 0)
+	var moves := 0
+	while left > 0 and moves < 10:
+		moves += 1
+		left = CharacterProfile.dig_in_moves(0.9, left - 1)
+	if moves != 5:
+		return "dug in for %d moves" % moves
+	if CharacterProfile.dig_in_moves(0.2, 0) != 5:
+		return "still in trouble after that must start again"
 	var dials := {playouts = 80, temperature = 0.6, time_limit_ms = 6000}
-	if CharacterProfile.dug_in(dials) != {playouts = 160, temperature = 0.6, time_limit_ms = 12000}:
-		return "must double playouts and time, and nothing else"
+	if CharacterProfile.dug_in(dials) != {playouts = 240, temperature = 0.6, time_limit_ms = 18000}:
+		return "must triple playouts and time, and nothing else"
 	if dials["playouts"] != 80:
 		return "changed the dials it was given"
 	return ""

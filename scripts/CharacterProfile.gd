@@ -56,15 +56,19 @@ static func playouts_with_threads(base_playouts: int, threads: int) -> int:
 	return base_playouts if threads <= 1 else roundi(base_playouts * OVERTHINK)
 
 # At or below this win rate a character is in trouble: it looks worried, and
-# before each move it throws a die. Above DIG_IN_ROLL it digs in and gets
-# twice the time, and twice the playouts, since those are what stops Lv 1-7.
+# digs in. For its next DIG_IN_MOVES moves it gets three times the time, and
+# three times the playouts, since those are what stops Lv 1-7.
 const ADVERSE_WIN_RATE := 0.38
-const DIG_IN_ROLL := 3
-const DIG_IN_FACTOR := 2
+const DIG_IN_MOVES := 5
+const DIG_IN_FACTOR := 3
 
-# `win_rate` < 0 means unknown. `roll` is 1..6.
-static func digs_in(win_rate: float, roll: int) -> bool:
-	return win_rate >= 0.0 and win_rate <= ADVERSE_WIN_RATE and roll > DIG_IN_ROLL
+# How many moves, counting the next one, to dig in for. `left` is what remains
+# from before: those run on even if things look up, and only then is the win
+# rate looked at again. `win_rate` < 0 means unknown.
+static func dig_in_moves(win_rate: float, left: int) -> int:
+	if left > 0:
+		return left
+	return DIG_IN_MOVES if win_rate >= 0.0 and win_rate <= ADVERSE_WIN_RATE else 0
 
 static func dug_in(dials: Dictionary) -> Dictionary:
 	var longer := dials.duplicate()

@@ -92,6 +92,8 @@ const EXPR_FADE_SEC := 0.25
 # rather than each raw value (weight of the newest move).
 const EXPR_WIN_RATE_BLEND := 0.6
 var _mood_win_rate: float = -1.0
+# Moves the AI still digs in for (CharacterProfile.dig_in_moves).
+var _dig_in_left: int = 0
 # How long the opponent's flinch at a strong player move (check, or
 # losing a 飛 / 角) stays up before the thinking face takes over.
 const EXPR_REACTION_SEC := 0.9
@@ -812,12 +814,16 @@ func _maybe_start_ai_turn() -> void:
 		_show_thinking_expression()
 		_run_book_move_with_pause(book_move)
 		return
-	# In trouble, a throw of the die may buy a longer think. Not with
+	# In trouble, the AI thinks longer for a few moves. Not with
 	# AI の深読み off: that is there to save battery.
-	if Settings.deep_reading and CharacterProfile.digs_in(_mood_win_rate, randi_range(1, 6)):
-		params = CharacterProfile.dug_in(params)
-		if OS.is_debug_build():
-			print("[ai] win rate %.2f, digging in" % _mood_win_rate)
+	if Settings.deep_reading:
+		_dig_in_left = CharacterProfile.dig_in_moves(_mood_win_rate, _dig_in_left)
+		if _dig_in_left > 0:
+			params = CharacterProfile.dug_in(params)
+			if OS.is_debug_build():
+				print("[ai] win rate %.2f, digging in, move %d of %d" % [_mood_win_rate,
+					CharacterProfile.DIG_IN_MOVES - _dig_in_left + 1, CharacterProfile.DIG_IN_MOVES])
+			_dig_in_left -= 1
 	_thinking = true
 	_thinking_label.visible = true
 	_show_thinking_expression()
@@ -1469,6 +1475,7 @@ func _reset_game() -> void:
 	_pending_move = {}
 	_last_move = {}
 	_mood_win_rate = -1.0
+	_dig_in_left = 0
 	_reaction_until_msec = 0
 	_set_opponent_expression("neutral")
 	_lan_reaction_until_msec = 0
@@ -1505,6 +1512,7 @@ func _on_undo() -> void:
 			_ai_evals.erase(ply)
 	# The mood came partly from the moves just taken back.
 	_mood_win_rate = -1.0
+	_dig_in_left = 0
 	var plies: Array = _ai_evals.keys()
 	plies.sort()
 	for ply in plies:

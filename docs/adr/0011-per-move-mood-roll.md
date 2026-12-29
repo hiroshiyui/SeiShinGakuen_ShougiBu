@@ -146,6 +146,13 @@ moves don't roll, and neither does anyone while AI の深読み (ADR-0014) is
 off. Lv 8 can then take 20 s at 標準 and 60 s at 長考, so the settings
 screen gives the times as usual ones, not as maximums.
 
+Amended 2026-12-30: no more die. At the same win rate a character now digs
+in for its next five moves, with three times the playouts and the time
+limit. The five run on even if things look up. After them the win rate is
+looked at again, so a character that stays in trouble keeps digging in.
+待った and a new game end it. Lv 8 can take 30 s a move at 標準 and 90 s at
+長考.
+
 ## See also
 
 - [`scripts/CharacterProfile.gd`](../../scripts/CharacterProfile.gd)
