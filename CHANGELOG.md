@@ -8,6 +8,11 @@ All notable changes to this project. Format follows
 
 ## [Unreleased]
 
+### Changed
+- AI の読みを改善。まだ読んでいない手を、今の局面より少し悪いと仮定する
+  ようにした（FPU）。有力な手をより深く読むので、同じ読みの量でも
+  どの相手も強くなる。モデルは Bonanza v3 のまま。
+
 ## [1.2.0] — 2026-12-28
 
 ### Added
