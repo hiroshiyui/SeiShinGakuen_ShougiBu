@@ -8,12 +8,17 @@ All notable changes to this project. Format follows
 
 ## [Unreleased]
 
+## [1.2.2] — 2026-12-30
+
 ### Changed
 - 終局後の加藤先生のひと言を待つ間、先生の顔と動く「検討中」を表示する。
   2 つのコアで検討するので、ひと言も早く出る。
 - 形勢が悪くなった（勝率 38 % 以下の）相手は、サイコロを振る代わりに、
   続く 5 手を必ず 3 倍の時間をかけて深く読む。5 手のあとも形勢が悪ければ、
   さらに続ける。「AI の深読み」がオフのときは変わらない。
+
+[Full release notes](./docs/release-notes/1.2.2.md) ·
+[GitHub Release](https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases/tag/1.2.2)
 
 ## [1.2.1] — 2026-12-30
 
@@ -682,7 +687,8 @@ First public release.
 [Full release notes](./docs/release-notes/0.1.1.md) ·
 [GitHub Release](https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases/tag/0.1.1)
 
-[Unreleased]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.1...HEAD
+[Unreleased]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.2...HEAD
+[1.2.2]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.1...1.2.2
 [1.2.1]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.0...1.2.1
 [1.2.0]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.1.4...1.2.0
 [1.1.4]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.1.3...1.1.4
