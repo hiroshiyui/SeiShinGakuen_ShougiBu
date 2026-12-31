@@ -7,6 +7,7 @@ extends SceneTree
 #  - every USI candidate is a legal move at its keyed position
 #  - weights are positive integers
 #  - candidates within an entry have unique USIs
+#  - no candidate throws away a piece, judged by the AI
 #
 # Run:
 #   ~/.local/bin/Godot_v4.6.2-stable_linux.x86_64 --headless \
@@ -33,6 +34,7 @@ func _initialize() -> void:
 	_run("every candidate is legal at its position", _test_candidates_legal.bind(book))
 	_run("weights are positive integers", _test_weights.bind(book))
 	_run("candidates within each entry have unique USIs", _test_unique.bind(book))
+	_run("no candidate is a blunder", _test_no_blunders.bind(book))
 	if _fails > 0:
 		push_error("FAILED %d test(s)" % _fails)
 		quit(1)
@@ -106,6 +108,25 @@ func _test_candidates_legal(book: Dictionary) -> String:
 				return "unparseable USI %s at %s" % [cand.usi, key]
 			if not bool(c.apply_move(mv)):
 				return "illegal move %s at %s" % [cand.usi, key]
+	return ""
+
+# A short search is enough to see a lost piece. The limit is generous, because
+# the AI thinks less of 振り飛車 than people do.
+func _test_no_blunders(book: Dictionary) -> String:
+	const NODES := 20_000
+	const MAX_LOSS := 0.15  # of the win rate, about 370 points in an even game
+	var c: Object = ClassDB.instantiate("ShogiCore")
+	if not bool(c.load_model("res://models/nnue_kp256.nnue")):
+		return "the AI network does not load"
+	for key in book.keys():
+		c.load_sfen("%s 1" % key)
+		var best: float = float(c.suggest_moves(1, NODES, 0, 1)[0]["win_rate"])
+		for cand in book[key]:
+			c.load_sfen("%s 1" % key)
+			c.apply_move(_parse_usi(String(cand.usi)))
+			var after: float = 1.0 - float(c.suggest_moves(1, NODES, 0, 1)[0]["win_rate"])
+			if best - after > MAX_LOSS:
+				return "%s at %s: win rate %.2f instead of %.2f" % [cand.usi, key, after, best]
 	return ""
 
 func _test_weights(book: Dictionary) -> String:

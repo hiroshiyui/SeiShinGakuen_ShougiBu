@@ -64,7 +64,6 @@ const ENTRIES := [
 			{usi = "2g2f", weight = 40},   # 角換わり狙い
 			{usi = "6g6f", weight = 25},   # 矢倉
 			{usi = "2g2f", weight = 0},    # placeholder removed
-			{usi = "7i6h", weight = 20},   # 角道維持
 			{usi = "5g5f", weight = 15},
 		],
 	},
@@ -168,16 +167,12 @@ const LINES := [
 	# over with a sound development pattern.
 	{
 		plies = ["7g7f","3c3d","2g2f","4a3b","2f2e","3a4b"],
-		alts = {
-			5: [{usi="2c2d",weight=15}],
-		},
 	},
 	# ─ 横歩取り ─────────────────────────────────────────────
+	# Ends before ☖8六飛: without both golds on the 7/3 files yet, the
+	# usual moves from there lose a bishop, so the search takes over.
 	{
-		plies = ["7g7f","8c8d","2g2f","8d8e","2f2e","3c3d","2e2d","2c2d","2h2d","8e8f","8g8f","8b8f","2d3d","2b3c"],
-		alts = {
-			11: [{usi="P*8g",weight=20}],
-		},
+		plies = ["7g7f","8c8d","2g2f","8d8e","2f2e","3c3d","2e2d","2c2d","2h2d","8e8f","8g8f"],
 	},
 	# ─ 中飛車 (▲5六歩からの中飛車) ────────────────────────────
 	{
