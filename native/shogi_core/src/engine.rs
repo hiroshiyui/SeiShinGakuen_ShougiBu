@@ -12,7 +12,7 @@ use dojo_engine::nnue::Network;
 use dojo_engine::rules::{Outcome, outcome};
 use dojo_engine::search::table::Table;
 use dojo_engine::search::time::Budget;
-use dojo_engine::search::{Decision, Limits, MATE, Profile, search};
+use dojo_engine::search::{Decision, Limits, MATE, MATE_LIMIT, Profile, search};
 use dojo_engine::{Position, legal_moves};
 use rand::RngExt;
 
@@ -34,6 +34,10 @@ const PAWN: f32 = 100.0;
 const CANDIDATES: usize = 8;
 /// Differences between scores beyond this don't matter for that choice.
 const DECIDED: i32 = 3000;
+/// ...except for a mate: that is worth this much more, less per move it takes.
+/// A strong character then finishes the game, a beginner may still miss it.
+const MATE_BONUS: i32 = 300;
+const MATE_BONUS_PER_MOVE: i32 = 40;
 /// Below this many positions a second thread costs more than it brings.
 const WORTH_THREADS: u64 = 200_000;
 /// The search is recursive, and Android gives a thread only 1 MB.
@@ -217,7 +221,8 @@ impl Run<'_> {
             None => -self.search(position, effort).1,
         };
         position.undo();
-        score
+        // A mate is one move further away from here than from there.
+        if score.abs() > MATE_LIMIT { score - score.signum() } else { score }
     }
 
     fn search(&mut self, position: &Position, effort: Effort) -> (Decision, i32) {
@@ -240,7 +245,11 @@ fn half(effort: Effort) -> Effort {
 
 /// How likely each move is chosen, relative to the first one.
 fn weights(rated: &[Rated], temperature: f32) -> Vec<f32> {
-    let score = |r: &Rated| r.score.clamp(-DECIDED, DECIDED) as f32;
+    let score = |r: &Rated| {
+        // Mate in n is MATE - n; being mated the same, but negative.
+        let bonus = (MATE_BONUS - MATE_BONUS_PER_MOVE * (MATE - r.score.abs())).max(0);
+        (r.score.clamp(-DECIDED, DECIDED) + bonus * r.score.signum()) as f32
+    };
     rated.iter().map(|r| ((score(r) - score(&rated[0])) / (temperature * PAWN)).exp()).collect()
 }
 
@@ -406,6 +415,30 @@ mod tests {
         assert_eq!((calm[0], loose[0]), (1.0, 1.0));
         assert!((loose[1] - (-1.0f32).exp()).abs() < 1e-6 && calm[1] < loose[1]);
         assert!(loose[2] < 1e-9);
+    }
+
+    #[test]
+    fn a_mate_beats_other_winning_moves() {
+        let mv = parse_usi("7g7f").unwrap();
+        let rate = |scores: &[i32], t| weights(&scores.iter().map(|&score| Rated { mv, score }).collect::<Vec<_>>(), t);
+        // Lv 7 always mates, and at once. Lv 1 usually, but not always.
+        let strong = rate(&[MATE, MATE - 2, 9000, 4000], 0.1);
+        assert!(strong[1] < 0.001 && strong[2] < 1e-6 && strong[2] == strong[3], "{strong:?}");
+        let weak = rate(&[MATE, 9000], 1.2);
+        assert!((0.02..0.2).contains(&weak[1]), "{weak:?}");
+        // A lost side puts the mate off.
+        let lost = rate(&[-9000, 6 - MATE, 2 - MATE], 0.1);
+        assert!(lost[0] > lost[1] && lost[1] > 1000.0 * lost[2], "{lost:?}");
+    }
+
+    #[test]
+    fn plays_a_mate_although_everything_wins() {
+        let b = parse_sfen("4k4/9/4P4/9/9/9/9/9/4K4 b 2R2B2G2S 1").unwrap();
+        let mut engine = engine();
+        for _ in 0..20 {
+            let choice = engine.think(&b, effort(20_000), 0.1, &GO).unwrap();
+            assert_eq!(format_usi(choice.mv).unwrap(), "G*5b");
+        }
     }
 
     #[test]
