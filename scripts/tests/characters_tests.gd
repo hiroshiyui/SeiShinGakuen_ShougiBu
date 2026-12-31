@@ -151,6 +151,14 @@ func _test_dig_in() -> String:
 		return "must triple nodes and time, and nothing else"
 	if dials["nodes"] != 80:
 		return "changed the dials it was given"
+	for i in 200:
+		var usual := CharacterProfile.pause_sec(0.2, false)
+		var quick := CharacterProfile.pause_sec(0.2, true)
+		var long := CharacterProfile.pause_sec(30.0, true)
+		if usual < 1.0 or usual > 2.0 or long < 1.0 or long > 2.0:
+			return "usual pause of %.1f s, %.1f s after a long think" % [usual, long]
+		if quick + 0.2 < 3.0 or quick + 0.2 > 5.0:
+			return "in trouble, only %.1f s in all" % (quick + 0.2)
 	return ""
 
 func _test_moods() -> String:

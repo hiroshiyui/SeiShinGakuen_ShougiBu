@@ -139,7 +139,8 @@ theme_override_font_sizes/font_size = 28
 theme_override_fonts/font = ExtResource("3_mplus2")
 
 [node name="DeepNote" type="Label" parent="Layout/Center/Panel/Box/DeepRow/DeepText"]
-text = "オフで電池を節約（少し弱くなる）"
+text = "オフで電池を節約
+（おもに Lv 8 が弱くなる）"
 theme_override_colors/font_color = Color(0.92, 0.92, 0.92, 1)
 theme_override_font_sizes/font_size = 22
 theme_override_fonts/font = ExtResource("3_mplus2")
@@ -148,7 +149,7 @@ theme_override_fonts/font = ExtResource("3_mplus2")
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 72)
 accessibility_name = "AI の深読み"
-accessibility_description = "オフで電池を節約（少し弱くなる）"
+accessibility_description = "オフで電池を節約（おもに Lv 8 が弱くなる）"
 
 [node name="ThinkTimeLabel" type="Label" parent="Layout/Center/Panel/Box"]
 text = "AI の考慮時間"

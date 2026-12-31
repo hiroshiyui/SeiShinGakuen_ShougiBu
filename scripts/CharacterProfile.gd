@@ -69,6 +69,14 @@ static func dug_in(dials: Dictionary) -> Dictionary:
 	longer["time_limit_ms"] = int(dials["time_limit_ms"]) * DIG_IN_FACTOR
 	return longer
 
+# Seconds to wait before showing a move that took `thought` seconds to find.
+# Never at once, which would look careless. In trouble a character is seen to
+# hesitate: Lv 1-7 need only moments even for three times the nodes. Lv 8
+# thinks long enough by herself, so for her nothing is added.
+static func pause_sec(thought: float, digging_in: bool) -> float:
+	var pause := randf_range(1.0, 2.0)
+	return maxf(pause, randf_range(3.0, 5.0) - thought) if digging_in else pause
+
 # Dials for the next AI move: a weighted roll over `moods`, or the
 # baseline when there are none. Always returns
 # {nodes, temperature, time_limit_ms}.

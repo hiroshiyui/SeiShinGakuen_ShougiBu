@@ -94,6 +94,8 @@ const EXPR_WIN_RATE_BLEND := 0.6
 var _mood_win_rate: float = -1.0
 # Moves the AI still digs in for (CharacterProfile.dig_in_moves).
 var _dig_in_left: int = 0
+var _digging_in: bool = false  # for the move being thought about
+var _think_started_ms: int = 0
 # How long the opponent's flinch at a strong player move (check, or
 # losing a 飛 / 角) stays up before the thinking face takes over.
 const EXPR_REACTION_SEC := 0.9
@@ -816,9 +818,11 @@ func _maybe_start_ai_turn() -> void:
 		return
 	# In trouble, the AI thinks longer for a few moves. Not with
 	# AI の深読み off: that is there to save battery.
+	_digging_in = false
 	if Settings.deep_reading:
 		_dig_in_left = CharacterProfile.dig_in_moves(_mood_win_rate, _dig_in_left)
-		if _dig_in_left > 0:
+		_digging_in = _dig_in_left > 0
+		if _digging_in:
 			params = CharacterProfile.dug_in(params)
 			if OS.is_debug_build():
 				print("[ai] win rate %.2f, digging in, move %d of %d" % [_mood_win_rate,
@@ -832,6 +836,7 @@ func _maybe_start_ai_turn() -> void:
 	_teacher_btn.disabled = true
 	_history_btn.disabled = true
 	_arm_search_stop()
+	_think_started_ms = Time.get_ticks_msec()
 	_think_thread = Thread.new()
 	_think_thread.start(_run_ai_think.bind(params))
 
@@ -907,7 +912,8 @@ func _process(_delta: float) -> void:
 		# fast search. Keep the 思考中 label up during the delay so the
 		# transition reads as continuous deliberation.
 		var gen := _game_gen
-		await get_tree().create_timer(randf_range(1.0, 2.0)).timeout
+		var thought := (Time.get_ticks_msec() - _think_started_ms) / 1000.0
+		await get_tree().create_timer(CharacterProfile.pause_sec(thought, _digging_in)).timeout
 		# The player may have left during the pause (the scene is fading
 		# out or already gone), or a new game started: don't play, sound
 		# or save the move.
