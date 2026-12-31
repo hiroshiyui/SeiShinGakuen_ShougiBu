@@ -1,9 +1,9 @@
 //! The AI: ShogiDojo's alpha-beta engine (`native/dojo_engine`) with its
 //! YaneuraOu-like search and K-P NNUE network, fitted to this game.
 //!
-//! The engine only answers "what is the best move?". A character that plays
-//! below full strength, 加藤先生's hints and the game analysis also need to
-//! know how good the *other* moves are, so `rate` asks about those one by one.
+//! The engine chooses one move, the best or, with a temperature, a worse one.
+//! 加藤先生's hints and the game analysis also need to know how good the
+//! *other* moves are, so `rate` asks about those one by one.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -11,10 +11,10 @@ use std::time::{Duration, Instant};
 use dojo_engine::nnue::Network;
 use dojo_engine::rules::{Outcome, outcome};
 use dojo_engine::search::table::Table;
+use dojo_engine::search::temperature::{Dice, search_loosely};
 use dojo_engine::search::time::Budget;
 use dojo_engine::search::{Decision, Limits, MATE, MATE_LIMIT, Profile, search};
 use dojo_engine::{Position, legal_moves};
-use rand::RngExt;
 
 use crate::board::{Board, LogEntry};
 use crate::cores::OnFastCores;
@@ -27,17 +27,6 @@ use crate::types::Move;
 const TABLE_MB: usize = 64;
 /// The network was trained so that this score means a win rate of 73 %.
 const SCORE_SCALE: f32 = 600.0;
-/// Score of one unit of temperature: a pawn.
-const PAWN: f32 = 100.0;
-/// A character that plays loosely chooses among this many of the best moves.
-/// Without a limit, dozens of pointless moves would add up to a likely choice.
-const CANDIDATES: usize = 8;
-/// Differences between scores beyond this don't matter for that choice.
-const DECIDED: i32 = 3000;
-/// ...except for a mate: that is worth this much more, less per move it takes.
-/// A strong character then finishes the game, a beginner may still miss it.
-const MATE_BONUS: i32 = 300;
-const MATE_BONUS_PER_MOVE: i32 = 40;
 /// Below this many positions a second thread costs more than it brings.
 const WORTH_THREADS: u64 = 200_000;
 /// The search is recursive, and Android gives a thread only 1 MB.
@@ -58,6 +47,31 @@ impl Effort {
         let n = n.max(1);
         Self { nodes: (self.nodes / n as u64).max(1), time: self.time.map(|t| t / n as u32), threads: 1 }
     }
+
+    /// One thread if a search with the `n`-th part of it is too short for more.
+    fn split_threads(self, n: u64) -> Self {
+        Self { threads: if self.nodes / n < WORTH_THREADS { 1 } else { self.threads }, ..self }
+    }
+
+    fn limits(self) -> Limits {
+        Limits {
+            nodes: Some(self.nodes),
+            time: self.time.map(Budget::fixed),
+            threads: self.threads,
+            profile: Profile::Yaneuraou,
+            ..Limits::default()
+        }
+    }
+}
+
+/// The engine has rules of its own; ours decide what goes on the board.
+fn ours(board: &Board, rated: impl IntoIterator<Item = Scored>) -> Vec<Rated> {
+    let legal = all_legal_moves(&mut board.clone());
+    rated
+        .into_iter()
+        .filter_map(|(mv, score)| Some(Rated { mv: parse_usi(&mv.to_string())?, score }))
+        .filter(|r| legal.contains(&r.mv))
+        .collect()
 }
 
 /// A move and its score for the side that plays it; 100 is about a pawn.
@@ -80,13 +94,14 @@ pub struct Engine {
     /// good. About 250 MB with two threads, so it only exists once needed.
     table: Option<Table>,
     nodes: u64,
+    dice: Dice,
 }
 
 impl Engine {
     /// `data` is the content of a network file.
     pub fn new(data: &[u8]) -> Result<Self, String> {
         let network = Network::from_bytes(data).map_err(|e| e.to_string())?;
-        Ok(Self { network, table: None, nodes: 0 })
+        Ok(Self { network, table: None, nodes: 0, dice: Dice::random() })
     }
 
     /// Forget the game so far, and give its memory back. For a new game, or
@@ -104,20 +119,22 @@ impl Engine {
     /// plays worse moves: at temperature T, a move that is T pawns worse is
     /// chosen about a third as often. `None` when the game is over.
     pub fn think(&mut self, board: &Board, effort: Effort, temperature: f32, stop: &AtomicBool) -> Option<Rated> {
-        let loose = temperature > 1e-6;
-        let rated = self.rate(board, effort, if loose { CANDIDATES } else { 1 }, stop);
-        if !loose {
-            return rated.first().copied();
-        }
-        let weights = weights(&rated, temperature);
-        let mut left = rand::rng().random::<f32>() * weights.iter().sum::<f32>();
-        for (choice, weight) in rated.iter().zip(&weights) {
-            left -= weight;
-            if left <= 0.0 {
-                return Some(*choice);
+        if temperature > 1e-6 {
+            let position = to_position(board).filter(|p| outcome(p).is_none())?;
+            let table = self.table.get_or_insert_with(|| Table::new(TABLE_MB));
+            // Most of its searches get only a part of the effort.
+            let limits = effort.split_threads(2).limits();
+            let (network, dice) = (&self.network, &mut self.dice);
+            let (decision, report) = on_search_thread(|| {
+                search_loosely(&position, network, table, limits, temperature.into(), dice, stop, &mut |_| ())
+            });
+            self.nodes = report.nodes;
+            if let Decision::Play(mv) = decision {
+                return ours(board, [(mv, report.score)]).pop();
             }
+            // It would declare a win (入玉宣言); `rate` finds a move instead.
         }
-        rated.first().copied()
+        self.rate(board, effort, 1, stop).pop()
     }
 
     /// The `keep` best moves with their scores, the best first. Empty when
@@ -138,13 +155,7 @@ impl Engine {
         };
         let rated = on_search_thread(|| run.rate(&mut position, effort, keep.max(1)));
         self.nodes = run.nodes;
-        // The engine has rules of its own; ours decide what goes on the board.
-        let legal = all_legal_moves(&mut board.clone());
-        rated
-            .into_iter()
-            .filter_map(|(mv, score)| Some(Rated { mv: parse_usi(&mv.to_string())?, score }))
-            .filter(|r| legal.contains(&r.mv))
-            .collect()
+        ours(board, rated)
     }
 
     /// Positions searched per second with `threads` threads, for a benchmark.
@@ -226,13 +237,7 @@ impl Run<'_> {
     }
 
     fn search(&mut self, position: &Position, effort: Effort) -> (Decision, i32) {
-        let limits = Limits {
-            depth: None,
-            nodes: Some(effort.nodes),
-            time: effort.time.map(Budget::fixed),
-            threads: if effort.nodes < WORTH_THREADS { 1 } else { effort.threads },
-            profile: Profile::Yaneuraou,
-        };
+        let limits = effort.split_threads(1).limits();
         let (decision, report) = search(position, self.network, self.table, limits, self.stop, &mut |_| ());
         self.nodes += report.nodes;
         (decision, report.score)
@@ -241,16 +246,6 @@ impl Run<'_> {
 
 fn half(effort: Effort) -> Effort {
     Effort { nodes: effort.nodes / 2, time: effort.time.map(|t| t / 2), ..effort }
-}
-
-/// How likely each move is chosen, relative to the first one.
-fn weights(rated: &[Rated], temperature: f32) -> Vec<f32> {
-    let score = |r: &Rated| {
-        // Mate in n is MATE - n; being mated the same, but negative.
-        let bonus = (MATE_BONUS - MATE_BONUS_PER_MOVE * (MATE - r.score.abs())).max(0);
-        (r.score.clamp(-DECIDED, DECIDED) + bonus * r.score.signum()) as f32
-    };
-    rated.iter().map(|r| ((score(r) - score(&rated[0])) / (temperature * PAWN)).exp()).collect()
 }
 
 /// Run a search on a thread with enough stack, on a fast core. The engine's
@@ -404,31 +399,6 @@ mod tests {
         assert!(dojo_engine::rules::can_declare_win(&to_position(&b).unwrap()));
         assert_eq!(engine().rate(&b, effort(20_000), 3, &GO).len(), 3);
         assert!(engine().think(&b, effort(20_000), 0.0, &GO).unwrap().win_rate() > 0.9);
-    }
-
-    #[test]
-    fn worse_moves_become_likelier_with_temperature() {
-        let mv = parse_usi("7g7f").unwrap();
-        let rated = [Rated { mv, score: 50 }, Rated { mv, score: -50 }, Rated { mv, score: -MATE }];
-        let calm = weights(&rated, 0.5);
-        let loose = weights(&rated, 1.0);
-        assert_eq!((calm[0], loose[0]), (1.0, 1.0));
-        assert!((loose[1] - (-1.0f32).exp()).abs() < 1e-6 && calm[1] < loose[1]);
-        assert!(loose[2] < 1e-9);
-    }
-
-    #[test]
-    fn a_mate_beats_other_winning_moves() {
-        let mv = parse_usi("7g7f").unwrap();
-        let rate = |scores: &[i32], t| weights(&scores.iter().map(|&score| Rated { mv, score }).collect::<Vec<_>>(), t);
-        // Lv 7 always mates, and at once. Lv 1 usually, but not always.
-        let strong = rate(&[MATE, MATE - 2, 9000, 4000], 0.1);
-        assert!(strong[1] < 0.001 && strong[2] < 1e-6 && strong[2] == strong[3], "{strong:?}");
-        let weak = rate(&[MATE, 9000], 1.2);
-        assert!((0.02..0.2).contains(&weak[1]), "{weak:?}");
-        // A lost side puts the mate off.
-        let lost = rate(&[-9000, 6 - MATE, 2 - MATE], 0.1);
-        assert!(lost[0] > lost[1] && lost[1] > 1000.0 * lost[2], "{lost:?}");
     }
 
     #[test]

@@ -98,8 +98,8 @@ Everything inside each layer is free to refactor. Why this engine:
 
 - **Strength** is a number of positions to search (`nodes`) plus a
   `temperature`. At temperature 0 the best move is played. Above it, the
-  engine rates the 8 best moves with small searches of their own and one
-  is drawn at random, better moves more often. The temperature is in pawns:
+  engine (`search_loosely`) rates the 8 best moves with small searches of
+  their own and one is drawn at random, better moves more often. The temperature is in pawns:
   at 1.0, a move one pawn worse is drawn about a third as often.
 - **Win rates** come from the score: `sigmoid(centipawns / 600)`, the
   scale the network was trained with.
@@ -127,7 +127,7 @@ Square._gui_input(touch)                                  — UI tap
                   └─> Thread.start(core.think)
                       └─> Engine::think (engine.rs)
                           ├─> dojo_engine::search         — best move
-                          ├─> more small searches         — if temperature > 0
+                          │   or search_loosely           — if temperature > 0
                           └─> checked against rules.rs
                       └─> returns best Move dict
                   └─> _process polls is_alive()

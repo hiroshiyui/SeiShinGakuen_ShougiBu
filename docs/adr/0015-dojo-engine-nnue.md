@@ -37,10 +37,11 @@ F-Droid's included, download all of ShogiDojo (485 MB).
 change. The values are provisional until those games are finished. Lv 8
 keeps being limited only by time.
 
-**The weaker levels choose among rated moves.** The engine reports only its
-best move, so `engine.rs` rates the 8 best with small searches and draws one
-by temperature. The hints and the analysis get their win rates in the same
-way.
+**The weaker levels choose among rated moves.** The engine's
+`search_loosely` rates the 8 best with small searches and draws one by
+temperature. (At first `engine.rs` did this itself, but worse moves could
+tie with the best one.) It returns only the chosen move, so for the win rates
+of the hints and the analysis, `engine.rs` rates the moves one by one.
 
 **At most 2 search threads**, down from 4: each needs about 91 MB.
 
