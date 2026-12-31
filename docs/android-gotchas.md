@@ -23,9 +23,9 @@ Mapping: `0` = landscape, `1` = portrait, `2` = reverse_landscape,
 `6` = sensor_portrait. *Do not* use `"portrait"` even though the editor
 UI accepts it.
 
-## Non-resource files (`.onnx`, binary blobs) missing from APK
+## Non-resource files (`.nnue`, `.json`, binary blobs) missing from APK
 
-**Symptom:** file is in the repo at `res://models/foo.onnx`, works in the
+**Symptom:** file is in the repo at `res://models/foo.nnue`, works in the
 editor, but doesn't exist at runtime on-device. `unzip -l app.apk`
 doesn't list it.
 
@@ -36,7 +36,7 @@ Godot recognises as resources. Unknown extensions are silently dropped.
 files/folders* → add the exact file path. In `export_presets.cfg`:
 ```
 export_filter="all_resources"
-include_filter="models/bonanza.onnx, assets/opening_book.json"
+include_filter="models/nnue_kp256.nnue, assets/opening_book.json, assets/tsume.json"
 ```
 Prefer exact paths over globs like `*.json`: the glob matched
 `native/shogi_core/target/.rustc_info.json` and `.import` sidecars under
@@ -50,13 +50,14 @@ at something that exists inside the APK.
 
 **Cause:** `res://` is a Godot-virtual filesystem. In exported builds it
 lives inside the PCK (or the APK's `assets/`), which third-party native
-code (tract, ort, libpng, a custom C++ loader, …) can't mmap or open.
+code (an ONNX runtime, libpng, a custom C++ loader, …) can't mmap or open.
 
-**Fix:** in Godot, copy the asset to `user://` on first launch and hand
-the native code `ProjectSettings.globalize_path("user://foo.bin")`. That
-path is on the OS filesystem and any library can open it. See
-`Settings.gd::model_absolute_path()` for the pattern. No-op in the editor
-since `res://` is already a real OS path there.
+**Fix:** if the library accepts bytes, read the file through Godot's
+`FileAccess` and pass those, as `ShogiCore.load_model` does for the AI
+network. If it insists on a path, copy the asset to `user://` on first
+launch (write to a temporary name, then rename) and hand it
+`ProjectSettings.globalize_path("user://foo.bin")`. The app did that up to
+1.2.2, see [ADR-0004](./adr/0004-model-and-fonts-via-user-copy.md).
 
 ## `FileAccess.file_exists("res://foo.png")` is false on Android
 
@@ -87,7 +88,7 @@ if ResourceLoader.exists(path):
     _tex = load(path)
 ```
 Non-resource files that are explicitly whitelisted via
-`include_filter` (e.g. `.onnx`) *do* sit on the virtual filesystem, so
+`include_filter` (e.g. `.nnue`) *do* sit on the virtual filesystem, so
 `FileAccess.file_exists()` is fine for those.
 
 ## Every tap fires twice / immediate deselect after select
@@ -140,10 +141,11 @@ item_rect_changed.connect(func():
 **Current contributors** (~52 MB release APK):
 - `libgodot_android.so` — ~70 MB raw, compressed by APK zip; the
   single biggest contributor.
-- `libshogi_core.so` (Rust + tract, stripped) — 14 MB raw.
+- `libshogi_core.so` (Rust, stripped) — 4 MB raw.
 - AI-generated artwork (backgrounds, character portraits, app icon) —
   combined a few MB once Godot imports them to compressed textures.
-- ONNX model — 20 MB (Bonanza v3, half precision; v2 was 12 MB).
+- AI network — 0.9 MB (K-P type NNUE; the Bonanza model it replaced was
+  20 MB).
 - Vendored Japanese fonts (subset) — Fude Goshirae 175 KB +
   Noto Serif JP Medium/Bold ~290 KB each + M PLUS 2 ~94 KB +
   Mochiy Pop One (title / headings) ~113 KB.
@@ -214,7 +216,7 @@ WARNING: AI returned no move
 Desktop and the headless test suites are unaffected because they call
 `ShogiCore` from the main thread only.
 
-**Cause:** `GameController` runs `think_sampled` / `suggest_moves_mcts`
+**Cause:** `GameController` runs `think` / `suggest_moves`
 on a Godot `Thread`. godot-rust 0.4 only warned about cross-thread
 binding access in debug builds; 0.5 (upgraded in c3f845a, shipped in
 1.0.6) makes it a hard panic unless the crate opts in. The panic is

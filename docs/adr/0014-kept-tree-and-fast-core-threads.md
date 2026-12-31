@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted. Amends ADR-0001's "revisit when arm64 throughput is inadequate".
+Superseded by [ADR-0015](./0015-dojo-engine-nnue.md), except for the
+fast-core threads and the AI の深読み switch. Amended ADR-0001's "revisit when arm64 throughput is inadequate".
 
 ## Context
 

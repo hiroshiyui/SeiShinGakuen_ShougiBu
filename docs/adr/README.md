@@ -6,7 +6,7 @@ alternative was rejected for non-obvious reasons.
 
 | # | Title | Status |
 |---|---|---|
-| [0001](./0001-onnx-runtime-tract.md) | ONNX inference runtime — tract | Accepted |
+| [0001](./0001-onnx-runtime-tract.md) | ONNX inference runtime — tract | Superseded by 0015 |
 | [0002](./0002-async-ai-via-godot-thread.md) | Run AI MCTS on a Godot Thread, not a Rust-owned thread | Accepted |
 | [0003](./0003-mailbox-board-representation.md) | Mailbox board representation, defer bitboards | Accepted |
 | [0004](./0004-model-and-fonts-via-user-copy.md) | Extract runtime-opened blobs from res:// to user:// on Android | Accepted |
@@ -19,7 +19,8 @@ alternative was rejected for non-obvious reasons.
 | [0011](./0011-per-move-mood-roll.md) | Per-move "mood" roll for AI character strength | Accepted |
 | [0012](./0012-lan-play.md) | Human vs human over the local network (通信対戦) | Accepted |
 | [0013](./0013-linux-appimage-secondary-target.md) | Ship Linux desktop builds as AppImages (x86_64 from 1.1.1) | Accepted |
-| [0014](./0014-kept-tree-and-fast-core-threads.md) | A kept search tree, and fast-core threads | Accepted |
+| [0014](./0014-kept-tree-and-fast-core-threads.md) | A kept search tree, and fast-core threads | Superseded in part by 0015 |
+| [0015](./0015-dojo-engine-nnue.md) | ShogiDojo's engine with an NNUE network replaces Bonanza + MCTS | Accepted |
 
 ## Authoring a new ADR
 

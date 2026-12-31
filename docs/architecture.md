@@ -20,16 +20,13 @@ is in service of them.
    [`native/shogi_core/src/tests.rs`](../native/shogi_core/src/tests.rs)
    and
    [`scripts/tests/rules_tests.gd`](../scripts/tests/rules_tests.gd).
-2. **Encoder parity with ShogiDojo.** The 45-plane position tensor and
-   139-plane move index must be byte-identical to ShogiDojo's Python
-   encoder. If they drift, the model silently predicts wrong moves.
-   Verified per commit by
-   [`parity_tests.rs`](../native/shogi_core/src/parity_tests.rs)
-   against fixtures dumped by
-   [`tools/gen_fixtures.py`](../tools/gen_fixtures.py).
-3. **Main thread never blocks on AI inference.** MCTS runs on a Godot
+2. **The two rule implementations agree.** The engine has its own board
+   and move generator, separate from `rules.rs`. Every move it returns is
+   checked against our own legal moves, and `engine.rs` has a test that
+   compares both on random games.
+3. **Main thread never blocks on the AI.** The search runs on a Godot
    `Thread`; GameController polls `is_alive()` per-frame.
-4. **Single-APK ship, no server.** Model + fonts + native library are
+4. **Single-APK ship, no server.** Network + fonts + native library are
    all packed into the APK, and nothing at runtime depends on the
    internet. The only network traffic is 通信対戦 between devices on
    the same LAN (see "通信対戦 (LAN play)" below).
@@ -77,26 +74,41 @@ is in service of them.
 │        sfen.rs      parse + serialize + position_key        │
 │        kifu.rs      LogEntry → 棋譜 string + KIF emit /     │
 │                     parse + per-move i32 pack/unpack        │
-│        encode.rs    (45,9,9) position tensor                │
-│        move_index.rs (139,9,9) move ↔ index                 │
-│        nn.rs        tract TypedRunnableModel wrapper        │
-│        mcts.rs      PUCT + Dirichlet noise, kept tree;      │
-│                     a thread per fast core (ADR-0014)       │
-│                     + top_k_root_children() for analysis    │
-│        cores.rs     fast-core detection for those threads   │
+│        mate.rs      mate solver for 詰将棋                  │
+│        engine.rs    the game's use of dojo_engine: one move │
+│                     at a strength, or rated candidate moves │
+│        cores.rs     fast-core detection for search threads  │
 └────────────────────────┬────────────────────────────────────┘
-                         │  ONNX forward pass, single batch
+                         │  dojo_engine::search(position, …)
 ┌────────────────────────┴────────────────────────────────────┐
-│ Model — Bonanza (tract-onnx)                                │
-│      models/bonanza.onnx (20 MB, v3 15×192)                 │
-│      Input (1, 45, 9, 9) → policy (1, 139, 9, 9) +          │
-│      value (1, 1)                                           │
+│ Engine — dojo_engine (Rust, no dependencies)                │
+│      native/dojo_engine/  copied from ShogiDojo by          │
+│      tools/sync_dojo_engine.sh; never edited here           │
+│      alpha-beta search, `yaneuraou` profile                 │
+│      models/nnue_kp256.nnue (0.9 MB, K-P type NNUE)         │
 └─────────────────────────────────────────────────────────────┘
 ```
 
-Only two hard lines: GDScript ↔ Rust (via gdext FFI) and Rust ↔ ONNX
-(via `TypedRunnableModel::run`). Everything inside each layer is free
-to refactor.
+Only two hard lines: GDScript ↔ Rust (via gdext FFI) and `engine.rs` ↔
+`dojo_engine` (positions cross as USI text, moves come back as USI).
+Everything inside each layer is free to refactor. Why this engine:
+[ADR-0015](./adr/0015-dojo-engine-nnue.md).
+
+### How the engine is used
+
+- **Strength** is a number of positions to search (`nodes`) plus a
+  `temperature`. At temperature 0 the best move is played. Above it, the
+  engine rates the 8 best moves with small searches of their own and one
+  is drawn at random, better moves more often. The temperature is in pawns:
+  at 1.0, a move one pawn worse is drawn about a third as often.
+- **Win rates** come from the score: `sigmoid(centipawns / 600)`, the
+  scale the network was trained with.
+- **Hints and analysis** use `ShogiCore.suggest_moves`, which rates every
+  move it returns by a search of its own, because the engine itself
+  reports only its best move.
+- **Threads:** at most 2, on the fast cores. Each needs about 91 MB, and
+  the shared table 64 MB, so a game holds about 250 MB. The memory is
+  released when a game ends or the app goes to the background.
 
 ## Data flow: one move
 
@@ -112,10 +124,11 @@ Square._gui_input(touch)                                  — UI tap
                   └─> tag_last_move(was_check, position_key_after)
               └─> Settings.save_game(sfen)                — persist
               └─> GameController._maybe_start_ai_turn()   — schedule AI
-                  └─> Thread.start(core.think_best_move)
-                      └─> Searcher::best_move (MCTS loop)
-                          ├─> NeuralNet::forward (tract)  — per leaf
-                          └─> Rules::legal_moves_from / legal_drops
+                  └─> Thread.start(core.think)
+                      └─> Engine::think (engine.rs)
+                          ├─> dojo_engine::search         — best move
+                          ├─> more small searches         — if temperature > 0
+                          └─> checked against rules.rs
                       └─> returns best Move dict
                   └─> _process polls is_alive()
                       └─> Thread.wait_to_finish()
@@ -125,7 +138,7 @@ Square._gui_input(touch)                                  — UI tap
 
 Leaving the game, resigning or restarting must join the search thread
 first. `_join_workers` therefore requests its `SearchStop`, a small object
-shared with the search, which then ends within about one playout. It is
+shared with the search, which then ends within a few milliseconds. It is
 separate from `ShogiCore` because any call to a core waits for its search.
 
 ## Opponent expressions
@@ -144,7 +157,7 @@ picks one of the six portraits in the character's `portrait_dir`:
 
 The mood is a running blend (weight 0.6 on the newest move) of
 `ShogiCore.last_think_win_rate()` — the search-backed win rate of the
-move `think_sampled` just returned, from the AI's point of view. At or
+move `think` just returned, from the AI's point of view. At or
 above 62 % the face is happy, at or below 38 % worried. A move that
 gives check lifts a neutral face to happy. Opening-book moves carry no
 evaluation and leave the mood unchanged.
@@ -299,10 +312,11 @@ header plus the move count to build its rows, so it never needs a
 `ShogiCore`; files lacking the header get a winner derived from the
 closing line and ply parity.
 
-KifuReviewer additionally runs **MCTS analysis** on demand: for each
-ply, replay → `suggest_moves_mcts(top_k=32, playouts=32)` with a 3 s limit →
-extract the actual move's q from the search tree → compare against
-`top[0].q` → classify as 好手 / neutral / 疑問手 / 悪手 by the delta.
+KifuReviewer additionally **analyses the game** on demand: for each
+ply it rates the best move and, when another move was played, the
+position after that move (`KifuAnalyzer`, 150,000 positions each, at most
+2 s) → compares the two win rates → classifies as 好手 / neutral /
+疑問手 / 悪手 by the difference.
 The recommended move (`top[0]`) is rendered to a kifu string while
 the scratch core is still at the pre-move position so `piece_at(from)`
 returns the right kanji.
@@ -370,8 +384,8 @@ Test with `scripts/tests/net_tests.gd` (two sessions over loopback) and
   showing a row needs no constant to update.
 - **New Rule** — extend
   [`native/shogi_core/src/rules.rs`](../native/shogi_core/src/rules.rs).
-  Add a parity test in `tests.rs`. Do not change `encode.rs` or
-  `move_index.rs` — those are pinned to training data format.
+  Add a test in `tests.rs`. The engine has its own copy of the rules, so
+  the cross-check in `engine.rs` must still pass.
 - **New ShogiCore API** — add `#[func]` to
   [`lib.rs`](../native/shogi_core/src/lib.rs). Moves cross the boundary
   as an untyped `VarDictionary` (godot-rust 0.5's name for Godot's
@@ -391,13 +405,15 @@ Test with `scripts/tests/net_tests.gd` (two sessions over loopback) and
 - **New AI opponent character** — author a `.tres` under
   `assets/characters/{teachers,students}/<id>.tres` instantiating
   [`CharacterProfile`](../scripts/CharacterProfile.gd). The profile's
-  own `playouts` / `temperature` drive MCTS (`Settings.ai_dials()`);
+  own `nodes` / `temperature` drive the search (`Settings.ai_dials()`);
   `level: 1..8` is for ordering and the fallback ladder in
   `Settings.LEVEL_PARAMS`. An optional `moods` array of
-  `{weight, playouts, temperature}` is rolled per AI move so a weak
+  `{weight, nodes, temperature}` is rolled per AI move so a weak
   character can occasionally play a sharp move — see ADR-0011.
-  Bonanza v3 takes ~65 ms per playout on a mid-range phone (Nokia
-  G50), so keep moods at or below 128 playouts. The search also stops
+  A mid-range phone (Nokia G50) searches about 590,000 positions a
+  second, so Lv 1–7 answer almost at once and only Lv 8 is limited by
+  time. How `nodes` is matched to each level's strength is in
+  [`usi-engine.md`](./usi-engine.md). The search also stops
   at `CharacterProfile.time_limit_ms()`, level + 2 seconds (9 s for a
   mood that searches deeper than the baseline), scaled by the player's
   AI の考慮時間 setting (`Settings.THINK_TIMES`). `AiBenchmark.gd`
@@ -412,9 +428,9 @@ Test with `scripts/tests/net_tests.gd` (two sessions over loopback) and
   local ComfyUI); import them as lossy WebP like the existing ones.
   The picker scans the directory at startup via
   `Settings.list_characters()` — no scene edits needed.
-- **Tuning MCTS** — `C_PUCT`, `FPU_REDUCTION`, `DIRICHLET_ALPHA`,
-  `DIRICHLET_WEIGHT` in
-  [`mcts.rs`](../native/shogi_core/src/mcts.rs).
+- **Improving the search or the network** — in ShogiDojo, not here. Then
+  run `tools/sync_dojo_engine.sh` and check the levels again (a stronger
+  engine makes every level stronger).
 - **New UI font** — subset pipeline in
   [`tools/build_font_subsets.py`](../tools/build_font_subsets.py); add
   the `-full.otf` / `-full.ttf` original under `assets/fonts/`, keep the
@@ -456,6 +472,6 @@ Test with `scripts/tests/net_tests.gd` (two sessions over loopback) and
 
 - `scripts/game/Piece.gd` — slimmed to a UI-label namespace. Piece
   state lives in Rust.
-- `scripts/tests/*` — test harness, not game code. Add parity tests in
-  `native/shogi_core/src/tests.rs` or `parity_tests.rs` instead.
+- `scripts/tests/*` — test harness, not game code. Add rule tests in
+  `native/shogi_core/src/tests.rs` instead.
 - Anything that assumes the AI runs synchronously on the main thread.

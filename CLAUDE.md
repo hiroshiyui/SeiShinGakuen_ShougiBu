@@ -5,8 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project
 
 **清正学園将棋部** — a mobile Shogi (本将棋) game for Android. Godot 4.7.2
-Mobile renderer, Rust GDExtension for rules + AI, Bonanza-method
-policy+value network with PUCT MCTS. Vs. an on-device AI, or human vs.
+Mobile renderer, Rust GDExtension for rules + AI: ShogiDojo's alpha-beta
+engine with a K-P type NNUE network. Vs. an on-device AI, or human vs.
 human on the same LAN (通信対戦, no server); never contacts the internet.
 
 Read [`ROADMAP.md`](./ROADMAP.md) before planning new work — phase
@@ -18,14 +18,14 @@ the canonical log of what the code actually does.
 Two-layer with a narrow FFI:
 
 - **GDScript** (`scripts/`, `scenes/`) — UI, input, scene graph, turn
-  orchestration, MCTS Thread management.
+  orchestration, search Thread management.
 - **Rust GDExtension** (`native/shogi_core/`, cdylib loaded via
   `addons/shogi_core.gdextension`) — owns: board / hands /
   move log, move generation, rule enforcement (check, 二歩, 打ち歩詰め,
   千日手 incl. perpetual-check variant, 入玉 detection), SFEN parse +
-  serialize, 45-plane position encoder + 139-plane move index (byte-parity
-  with ShogiDojo's Python encoder), tract-driven ONNX inference, and
-  PUCT MCTS (one thread per fast core, see ADR-0014).
+  serialize, 詰将棋 mate solver, and `engine.rs`, the game's use of
+  `native/dojo_engine/` (alpha-beta search, up to 2 threads on the fast
+  cores, see ADR-0015).
 
 The same Rust crate is compiled for desktop dev
 (`x86_64-unknown-linux-gnu`, host-linked), Android
@@ -38,18 +38,14 @@ Decisions with rationale: [`docs/adr/`](./docs/adr/).
 ## External dependencies
 
 - **Godot engine:** `~/.local/bin/Godot_v4.7.2-stable_linux.x86_64`.
-- **AI model:** `models/bonanza.onnx` (20 MB, Bonanza v3 15×192). Bonanza
-  (supervised learning from game records) is the preferred paradigm and
-  model; don't describe the AI as AlphaZero-style. On Android,
-  `Settings.model_absolute_path()` extracts it from the APK asset dir
-  into `user://` on first launch because tract can't open resources
-  inside the PCK.
-- **ShogiDojo** (`/home/yhh/MyProjects/ShogiDojo/`) — reference
-  implementation for the 45-plane + 139-plane encoding. Rust encoder is
-  byte-parity-tested against it via `tools/gen_fixtures.py` →
-  `native/shogi_core/src/parity_tests.rs`. Encoding drift silently
-  breaks the AI; don't change encoding logic without regenerating the
-  fixtures and running `cargo test`.
+- **AI engine and network:** `native/dojo_engine/` and
+  `models/nnue_kp256.nnue` (0.9 MB) are copies from **ShogiDojo**
+  (`/home/yhh/MyProjects/ShogiDojo/`), same author. **Never edit them
+  here**: change them in ShogiDojo, commit there, then run
+  `./tools/sync_dojo_engine.sh` and check the strength of the levels
+  (`docs/usi-engine.md`). `shogi_core` uses the engine's `yaneuraou`
+  profile. The network is read through Godot's `FileAccess`, so it works
+  from inside the APK.
 - **Android NDK 30.0** at `~/Android/Sdk/ndk/30.0.16248370`, used
   through `cargo-ndk` for Android builds.
 
@@ -110,7 +106,7 @@ cp native/shogi_core/target/release/libshogi_core.so \
 mv -f native/bin/linux/x86_64/libshogi_core.so.tmp \
       native/bin/linux/x86_64/libshogi_core.so
 
-# Unit + parity + perft tests
+# Unit + perft tests
 cargo test --manifest-path native/shogi_core/Cargo.toml
 
 # Android cross-compile — see docs/android-build.md
@@ -172,11 +168,11 @@ Details and gotchas: [`docs/linux-build.md`](./docs/linux-build.md).
 - **Android-only gotchas** are collected in
   [`docs/android-gotchas.md`](./docs/android-gotchas.md) —
   orientation-as-int, touch-event double-fire,
-  `include_filter="*.onnx"`, res:// extraction, etc. Grep there before
+  `include_filter` for the AI network, reading `res://` from native code, etc. Grep there before
   debugging a platform-specific issue.
-- **Don't change the encoder** (`native/shogi_core/src/encode.rs`,
-  `move_index.rs`) without regenerating fixtures and running parity
-  tests. The model silently plays garbage if the encoding drifts.
+- **`tools/fixtures/fixtures.bin` is unused but must stay**, because the
+  F-Droid recipe lists it under `scandelete` and F-Droid's build fails when
+  a listed file is missing. See `tools/fixtures/README.md`.
 - **The ROADMAP's "Open Questions"** section logs settled
   decisions (no telemetry; UI string centralisation deferred) and
   flags any still open. Distribution is settled: F-Droid (built from source by

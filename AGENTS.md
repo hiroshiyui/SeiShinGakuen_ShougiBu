@@ -4,12 +4,13 @@
 
 清正学園将棋部 is a Godot 4.7.2 Android Shogi game with a Rust GDExtension.
 GDScript UI, scenes, and tests live in `scripts/` and `scenes/`. The native
-rules, encoder, MCTS, and ONNX inference layer lives in `native/shogi_core/`;
+rules and AI layer lives in `native/shogi_core/`, and the search engine it
+uses in `native/dojo_engine/` (a copy from ShogiDojo; never edit it here);
 its compiled libraries are copied to `native/bin/` and are not tracked.
 Assets are grouped by purpose under `assets/` (`fonts/`, `themes/`, `ui/`,
 `characters/`, `sounds/`, etc.). Documentation is in `docs/`, with ADRs in
-`docs/adr/`. The bundled AI model is `models/bonanza.onnx`;
-Bonanza (supervised learning from game records) is the preferred paradigm.
+`docs/adr/`. The bundled AI network is
+`models/nnue_kp256.nnue` (K-P type NNUE).
 
 ## Build, Test, and Development Commands
 
@@ -61,8 +62,8 @@ GDScript headless suites live in `scripts/tests/`:
 ~/.local/bin/Godot_v4.7.2-stable_linux.x86_64 --headless -s res://scripts/tests/net_tests.gd --path .
 ```
 
-Any change to `encode.rs` or `move_index.rs` must regenerate fixtures with
-`tools/gen_fixtures.py` and pass parity tests.
+Never edit `native/dojo_engine/` or the network in `models/`: change them in
+ShogiDojo, commit there, and run `./tools/sync_dojo_engine.sh`.
 
 ## Commit & Pull Request Guidelines
 

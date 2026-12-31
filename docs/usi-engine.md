@@ -25,19 +25,30 @@ In the GUI, register that file as an engine.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `EvalFile` | the repository's `models/bonanza.onnx` | ONNX model. When the repository isn't at its build-time path, `bonanza.onnx` in the current directory |
-| `Playouts` | 0 | Playouts per move; 0 = no limit, only the clock |
+| `EvalFile` | the repository's `models/nnue_kp256.nnue` | The network. When the repository isn't at its build-time path, `nnue_kp256.nnue` in the current directory |
+| `Nodes` | 0 | Positions per move; 0 = no limit, only the clock |
 | `TemperaturePercent` | 0 | 0 = always the best move. 120 is Lv 1's usual temperature of 1.2 |
-| `Threads` | 1 | Search threads. The reply to `usi` names the number that suits the device |
-| `KeepSearch` | false | Carry the search over from move to move |
+| `Threads` | 1 | Search threads, about 91 MB each. The reply to `usi` names the number that suits the device |
 
-Every level plays with `KeepSearch` on and with `Threads` set to the
-device's number (ADR-0014).
-
-To play like a level, set its `playouts` and `temperature` from
-`assets/characters/`; with several threads, the app plays 1.4 times those
-playouts. The moods and the opening book live in the app and
+To play like a level, set its `nodes` and `temperature` from
+`assets/characters/`. The moods and the opening book live in the app and
 are not reproduced.
+
+## Matching the levels to a strength
+
+`nodes` has no natural value for a level, so it is found by playing. To keep
+a level as strong as it was, play the new engine against the old one:
+
+1. Build `seishin_usi` from before the change and from after it.
+2. Set both to the level's temperature, and the old one to its old
+   `nodes` (or `Playouts`, up to 1.2.2, times 1.4 for its two threads).
+3. Play pairs of games from varied openings, each side moving first once.
+4. After every pair, raise or lower the new engine's `Nodes`, in smaller and
+   smaller steps, until both win about half of the games.
+5. Check that every level still beats the one below it.
+
+Expect about 40 games for each level; fewer say little. The current values
+for Lv 1–7 are provisional, because these games are not finished.
 
 ## Behaviour
 
@@ -53,8 +64,8 @@ are not reproduced.
 - **`bestmove win`** is sent when the side to move can declare 入玉
   (27-point rule, as in the app).
 - **`go mate`** answers `checkmate notimplemented`.
-- One thread by default, unlike the app. The root noise (Dirichlet) is the
-  app's too, so equal positions can get different moves.
+- One thread by default, unlike the app. With two threads, or a temperature
+  above 0, equal positions can get different moves.
 
 ## Playing against the phone
 
@@ -68,7 +79,7 @@ cable, and prints every move with its time. Two targets:
  cargo ndk --platform 24 -t arm64-v8a build --release)
 adb shell mkdir -p /data/local/tmp/usi
 adb push native/usi_engine/target/aarch64-linux-android/release/seishin_usi \
- models/bonanza.onnx /data/local/tmp/usi/
+ models/nnue_kp256.nnue /data/local/tmp/usi/
 tools/usi_match.py engine
 ```
 

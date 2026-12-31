@@ -34,9 +34,9 @@ How to build the Android APK for 清正学園将棋部.
    - Name: `Android arm64`
    - Architectures: **only** `arm64-v8a` (untick the others)
    - Resources → Filters to export non-resource files/folders:
-     `models/bonanza.onnx, assets/opening_book.json` (required — Godot's
-     default `all_resources` filter skips `.onnx` / `.json`, which means
-     the model silently doesn't land in the APK). Use exact paths, not
+     `models/nnue_kp256.nnue, assets/opening_book.json, assets/tsume.json` (required — Godot's
+     default `all_resources` filter skips `.nnue` / `.json`, which means
+     the network silently doesn't land in the APK). Use exact paths, not
      `*.json`: a bare glob also sweeps up stray files such as
      `native/shogi_core/target/.rustc_info.json`.
    - Options → Screen → Orientation: **Portrait**
@@ -55,7 +55,7 @@ ANDROID_NDK_HOME=~/Android/Sdk/ndk/30.0.16248370 \
 ```
 
 Output lands at `native/bin/android/arm64-v8a/libshogi_core.so`
-(~14 MB). The `.gdextension` manifest already points at it.
+(~4 MB). The `.gdextension` manifest already points at it.
 
 ## Build the APK
 
@@ -76,10 +76,8 @@ keystore configured in editor settings.)
 
 ## Notes
 
-- The ONNX model (`models/bonanza.onnx`) is packed into the APK and
-  extracted to `user://` on first launch by `Settings.model_absolute_path()`.
-  tract mmaps it from the OS filesystem; reading inside the PCK is not
-  supported by third-party native code.
+- The AI network (`models/nnue_kp256.nnue`) is packed into the APK and read
+  from there through Godot's `FileAccess`; nothing is extracted.
 - Fonts under `assets/fonts/**` are vendored twice — `<name>-full.otf`
   (upstream source, excluded from the APK by `export_presets.cfg`'s
   `exclude_filter`) and `<name>.otf` (subset, shipped). Re-run

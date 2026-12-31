@@ -40,14 +40,12 @@ storage**. This data is never transmitted anywhere:
 - User preferences (sound, display, your chosen avatar, etc.), in Android `user://`.
 - KIF game records you explicitly save, in the app's Documents directory
   or `user://` fallback.
-- The bundled AI model file (`bonanza.onnx`), extracted from the app's
-  asset bundle to `user://` on first launch.
 
 This data is removed when you uninstall the application or clear the
 app's storage from Android system settings.
 
 **Linux (AppImage).** The same data is stored in your home directory:
-game state, preferences and the extracted AI model under
+game state and preferences under
 `~/.local/share/godot/app_userdata/清正学園将棋部/`, and saved KIF
 records in your Documents folder (usually `~/Documents`, or
 `~/ドキュメント` on a Japanese desktop). Deleting the AppImage file does
@@ -101,9 +99,8 @@ for all ages.
 ### Third-party services
 
 The application uses no third-party services, SDKs, or APIs that
-collect user data. The on-device AI inference runs locally via the
-[tract](https://github.com/sonos/tract) library and does not contact
-any server.
+collect user data. The AI runs entirely on your device and does not
+contact any server.
 
 ### Distribution
 
@@ -159,14 +156,12 @@ For privacy questions, contact: **hiroshiyui@gmail.com**
 - 利用者設定(サウンド、表示、選んだアバター等。Android の `user://`)
 - 利用者が明示的に保存した KIF 棋譜(アプリの Documents ディレクトリ、
   または `user://` フォールバック)
-- 同梱の AI モデルファイル(`bonanza.onnx`)。初回起動時に APK
-  内のアセットから `user://` に展開されます。
 
 これらのデータはアプリをアンインストールするか、Android のシステム
 設定からアプリのデータを消去すると削除されます。
 
 **Linux 版(AppImage)** では、同じデータをホームディレクトリに保存
-します。ゲーム状態・利用者設定・展開した AI モデルは
+します。ゲーム状態・利用者設定は
 `~/.local/share/godot/app_userdata/清正学園将棋部/` に、保存した KIF
 棋譜はドキュメントフォルダー(通常は `~/ドキュメント` または
 `~/Documents`)に置かれます。AppImage ファイルを
@@ -218,8 +213,7 @@ Linux 版には独自の権限の仕組みはありません。ネットワー�
 ### 第三者サービス
 
 利用者データを収集する第三者サービス・SDK・API は使用しません。
-端末内 AI 推論は [tract](https://github.com/sonos/tract) ライブラリ
-によりローカルで実行され、外部サーバーと通信することはありません。
+AI はすべて端末内で動作し、外部サーバーと通信することはありません。
 
 ### 配布
 

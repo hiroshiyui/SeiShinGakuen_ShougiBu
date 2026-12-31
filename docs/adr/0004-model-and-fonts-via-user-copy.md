@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted.
+Accepted, but unused since [ADR-0015](./0015-dojo-engine-nnue.md): the AI
+network is now read through `FileAccess`.
 
 ## Context
 

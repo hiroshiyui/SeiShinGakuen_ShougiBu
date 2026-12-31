@@ -1,10 +1,10 @@
 # 清正学園将棋部 — Development Roadmap
 
 A mobile Shogi game for Android, built in Godot 4.7 with a Rust (GDExtension)
-native core for move generation, rule enforcement, and AI (ONNX Runtime +
-MCTS against the Bonanza policy+value network). Bonanza, i.e. supervised
-learning from game records, is the project's preferred paradigm and model,
-not AlphaZero self-play.
+native core for move generation, rule enforcement, and AI (ShogiDojo's
+alpha-beta engine with a K-P type NNUE network). Up to 1.2.2 the AI was the
+Bonanza policy+value network with MCTS; Phase 5 below describes that one,
+and [ADR-0015](./docs/adr/0015-dojo-engine-nnue.md) the change.
 
 ---
 
@@ -12,7 +12,7 @@ not AlphaZero self-play.
 
 ### Goals
 - Full-rules 本将棋 (standard Shogi) playable on Android phones.
-- Single-player vs. AI, using `bonanza.onnx` (policy+value) with MCTS.
+- Single-player vs. AI, using ShogiDojo's engine and an NNUE network.
 - Human vs. human on the same local network (通信対戦, Phase 8), with no server.
 - Offline, single APK — no server dependency at runtime.
 - Traditional kanji pieces at early stages (sprites later, optional).
@@ -23,7 +23,7 @@ not AlphaZero self-play.
 - iOS build.
 - KIF/CSA game-record import from external sources beyond basic SFEN.
 - Multiple AI difficulty levels via separate models (single model, strength
-  controlled by MCTS playout budget).
+  controlled by the number of positions searched).
 
 ---
 
@@ -34,8 +34,8 @@ not AlphaZero self-play.
 | Engine | Godot 4.7.2 (Mobile renderer) |
 | UI / scenes / input | GDScript |
 | Native core | Rust via [`godot-rust` (gdext)](https://github.com/godot-rust/gdext) |
-| NN inference | `ort` crate (ONNX Runtime) — fallback: `tract` (pure Rust) |
-| Model | `/home/yhh/MyProjects/ShogiDojo/bonanza.onnx` (input `(B,45,9,9)` → policy `(B,139,9,9)` + value `(B,1)`) |
+| AI engine | `dojo_engine` (Rust, no dependencies), copied from ShogiDojo to `native/dojo_engine/` |
+| Network | `models/nnue_kp256.nnue` (K-P type NNUE, 0.9 MB), trained in ShogiDojo |
 | Desktop dev target | `x86_64-unknown-linux-gnu` |
 | Ship target | `aarch64-linux-android` (API 24+); from 1.1.1 also an `x86_64` Linux AppImage (Phase 9) |
 | Build | `cargo` for Rust, Godot export templates for APK |
@@ -62,6 +62,7 @@ SeiShinGakuen_ShougiBu/
 │   ├── sfx/              # move / capture / promote sounds
 │   └── sprites/          # (optional, later) piece art
 ├── native/
+│   ├── dojo_engine/      # search engine, copied from ShogiDojo
 │   └── shogi_core/       # Rust crate → cdylib loaded via GDExtension
 │       ├── Cargo.toml
 │       └── src/
@@ -70,13 +71,11 @@ SeiShinGakuen_ShougiBu/
 │           ├── movegen.rs
 │           ├── rules.rs  # check / mate / 二歩 / 打ち歩詰め / 千日手
 │           ├── sfen.rs
-│           ├── encode.rs # (45,9,9) planes + 139-plane move index
-│           ├── mcts.rs
-│           └── nn.rs     # ort inference wrapper
+│           └── engine.rs # the game's use of dojo_engine
 ├── native/bin/           # built .so / .dll per platform
 ├── addons/               # .gdextension manifest
 ├── models/
-│   └── bonanza.onnx      # copied from ShogiDojo (checked in or LFS)
+│   └── nnue_kp256.nnue   # copied from ShogiDojo
 └── android/              # export preset, keystore (gitignored)
 ```
 
@@ -101,15 +100,15 @@ Check and the legal-move filter, 二歩, 打ち歩詰め, checkmate and stalemat
 ### Phase 4 — Rust core (GDExtension) ✅
 Move generation, legality checks and SFEN moved into `native/shogi_core/`, a cdylib exposed to GDScript as `ShogiCore`, and the GDScript rules were replaced by it. Shipped differently: it uses a mailbox board (`[Option<Piece>; 81]`), not bitboards, which is fast enough. The API is wider than planned, with test-setup helpers and `legal_moves_from` + `legal_drops` to match the tap-driven UI. Perft is checked at depths 1 and 2.
 
-### Phase 5 — AI: ONNX + MCTS ✅
-`encode.rs` (45 planes) and `move_index.rs` (139 planes) are byte-exact with ShogiDojo. `tools/gen_fixtures.py` writes 13 parity SFENs that `cargo test` checks. Single-threaded PUCT MCTS with Dirichlet noise drives the Bonanza model. Shipped differently:
+### Phase 5 — AI: ONNX + MCTS ✅ (replaced after 1.2.2)
+*Replaced by ShogiDojo's engine with an NNUE network, see [ADR-0015](./docs/adr/0015-dojo-engine-nnue.md). The files named here are gone.* `encode.rs` (45 planes) and `move_index.rs` (139 planes) are byte-exact with ShogiDojo. `tools/gen_fixtures.py` writes 13 parity SFENs that `cargo test` checks. Single-threaded PUCT MCTS with Dirichlet noise drives the Bonanza model. Shipped differently:
 - **`tract`, not `ort`.** `ort` had release-candidate regressions. `tract` is pure Rust and statically linked, at about 5 ms per forward pass on desktop, and it made Android cross-compilation trivial.
 - **Search runs on a Godot `Thread`.** `think_best_move` is synchronous; `GameController` runs it on the thread and polls for the result. This is simpler than owning Rust threads across the FFI.
 - Temperature and strength were later driven by each character's `CharacterProfile` (Phase 7).
 
 ### Phase 6 — Android build ✅
 An arm64-v8a build through `cargo-ndk --platform 24` with NDK 30 (`docs/android-build.md`), min SDK 24, portrait-locked, and tested on a real phone. Gotchas found on the way, all now in `docs/android-gotchas.md`:
-- The export filter dropped `.onnx`, so the preset needs `include_filter="*.onnx"`. On first launch the model is copied from `res://` to `user://` because tract can't read files inside the PCK.
+- The export filter drops file types Godot doesn't know, so the preset names the network in `include_filter`. (Up to 1.2.2 the model was also copied to `user://` for tract; now it is read from `res://`.)
 - Orientation must be the int `1`; the string `"portrait"` silently falls back to landscape.
 - Mouse emulation fires every tap twice, so `Square` listens to touch only on mobile.
 - The board size is fitted to the viewport at runtime.
@@ -118,9 +117,9 @@ An arm64-v8a build through `cargo-ndk --platform 24` with NDK 30 (`docs/android-
 - **Look & feel:** a wooden board and pentagonal pieces drawn with `_draw()` over real Kaya textures, with each piece sampling its own patch of grain. A 4 % board margin like a real 将棋盤. Last-move highlight, and a red square under a king in check (instead of a 王手 banner). Fade-to-black transitions through the `SceneTransition` autoload, honouring the reduce-motion setting. App icon, and title, library and reviewer backgrounds chosen at random from `BackgroundSet` resources.
 - **APK size:** `tools/build_font_subsets.py` subsets the piece and UI fonts against the Japanese characters found in the source plus a list of characters added at runtime. This took the APK from 103 MB to 42 MB. The 48 expression portraits import as lossy WebP.
 - **Game flow:** 投了 with a confirmation, unlimited 待った, and save/resume of the SFEN plus the packed move log. 入玉宣言 checks the official thresholds (28/27 points, 10 pieces); the AI declares automatically and 持将棋 is a draw. The Android back gesture is mapped to `ui_cancel` instead of quitting. Vibration on every move, procedurally generated move and event sounds, and a settings screen (sound, teacher-button side).
-- **AI strength:** each `CharacterProfile`'s playouts and temperature drive MCTS, and a weighted mood is rolled on every move. The floor is 32 playouts at τ 1.2 and Lv 7 uses 128. Every level also has a time limit of level + 2 seconds per move, which the player can scale (AI の考慮時間, with a benchmark that recommends a setting). Lv 8 searches as deep as that time allows (ADR-0011).
+- **AI strength:** each `CharacterProfile`'s `nodes` and temperature drive the search, and a weighted mood is rolled on every move. The goal for `nodes` is that Lv 1–7 stay as strong as they were with the old AI; the values are provisional (ADR-0015). Every level also has a time limit of level + 2 seconds per move, which the player can scale (AI の考慮時間, with a benchmark that recommends a setting). Lv 8 searches as deep as that time allows (ADR-0011).
 - **Characters:** a fighter-game-style opponent picker with eight characters (Lv 1〜8), each with neutral, thinking, happy, worried, victory and defeat portraits that cross-fade with the AI's win rate. Speech balloons, a per-character win/loss record in `prefs.cfg`, and a 加藤先生 avatar on the hint button. *Added after 1.1.1:* 16 player avatars (8 girls, 8 boys, `tools/gen_avatars.py`), offered once on first launch and in 設定. The player's own strip sits under the board, mirroring the opponent's, which moved between their 持ち駒 row and the board. In 通信対戦 the peer sees your avatar. Each avatar has the same five expressions as the opponents (80 portraits, lossy WebP). Against the AI your face mirrors the opponent's mood. In 通信対戦 both faces react to a check or a big capture, and each device draws them from the peer's avatar id, so no expression crosses the wire. The player also speaks from two gendered line banks, shown only on their own device. *Shipped differently:* most expressions are targeted `--edit`s of a render or of the neutral portrait, not batch variants, because a short edit to the mouth, eyes or brows was far more reliable than re-rolling a long prompt. boy-03's tinted glasses are an assistive device for his amblyopia, so all his expressions are edits that keep the lenses opaque and never emphasise his eyes. `characters_tests.gd` checks that every avatar ships all six portraits, imported lossy.
-- **Game records:** a 棋譜 panel with tap-to-rewind review on a scratch core (ADR-0008). Every finished game auto-saves as KIF with its real result to app-private Documents (ADR-0009); there is no share intent. A 棋譜検討 library and reviewer offers MCTS analysis (◎/△/×, recommended move) and the 形勢グラフ. 加藤先生's post-game comment analyses only the three biggest drops in the AI's win rate, on a worker thread, instead of the whole game.
+- **Game records:** a 棋譜 panel with tap-to-rewind review on a scratch core (ADR-0008). Every finished game auto-saves as KIF with its real result to app-private Documents (ADR-0009); there is no share intent. A 棋譜検討 library and reviewer offers engine analysis (◎/△/×, recommended move) and the 形勢グラフ. 加藤先生's post-game comment analyses only the three biggest drops in the AI's win rate, on a worker thread, instead of the whole game.
 - **詰将棋:** 160 mate problems (1, 3 and 5 moves) mined from self-play, so the set has no third-party content and suits F-Droid. They are judged by `mate.rs`, with 今日の一問 and hints. `tsume_tests.gd` re-solves every problem.
 
 ### Phase 8 — Human vs Human on LAN (通信対戦) ✅
@@ -141,24 +140,12 @@ An x86_64 AppImage is attached to every GitHub Release alongside the APK, from 1
 
 ## 5. Key Technical Decisions & Risks
 
-### Encoding parity (resolved)
-The 45-plane input and 139-plane move index are byte-identical to
-ShogiDojo's Python encoder across 13 fixture SFENs. Guarded by
-`native/shogi_core/src/parity_tests.rs`; fixtures regenerated via
-`tools/gen_fixtures.py`. Any change to `encode.rs` or `move_index.rs`
-must re-pass these tests before landing.
-
-### ONNX Runtime on Android (resolved → tract)
-We shipped `tract-onnx` instead of `ort`. Rationale and trade-offs in
-[ADR-0001](./docs/adr/0001-onnx-runtime-tract.md). Revisit only if
-arm64 per-forward-pass throughput becomes the MCTS bottleneck
-(currently ~5 ms, well within the interactive budget).
-
-### MCTS throughput (monitored)
-Single-threaded PUCT measured at 32 playouts / ~24 ms on desktop. 128
-playouts — the default — is real-time. Higher budgets (400, 1600) are
-exposed in the menu but untuned. Playouts/sec on arm64 is the next
-thing to benchmark when we tune difficulty.
+### AI engine (resolved → ShogiDojo's `dojo_engine`)
+The policy network, its encoder, `tract` and MCTS were replaced by an
+alpha-beta engine with a small NNUE network
+([ADR-0015](./docs/adr/0015-dojo-engine-nnue.md)). The engine is a copy;
+changes are made in ShogiDojo and brought over with
+`tools/sync_dojo_engine.sh`.
 
 ### GDExtension ABI stability
 `godot = "0.5"` (resolved 0.5.5) pinned in `native/shogi_core/Cargo.toml`. Godot 4.7
