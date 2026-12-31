@@ -69,7 +69,7 @@ Things you **don't** need to audit (don't waste time):
 - **Engine boundary.** Positions go to `dojo_engine` as USI text with the whole game (for repetition), and moves come back as USI. Changes here need the tests in `engine.rs`.
 - **`apply_move` / `undo_move` symmetry.** Every state mutation `apply_move` performs (square, hand, side-to-move, log, position counts) must be perfectly reversed by `undo_move`.
 - **Score sign convention.** The engine scores from the side to move. `engine.rs` negates the score of the position after a move; `KifuAnalyzer.gd` does the same with win rates.
-- **Terminal handling.** `nodes[idx].terminal_value` short-circuits expansion. New backup logic must respect it; double-counting a terminal causes the search to over-prefer or under-prefer mating lines.
+- **Mate scores.** Mate in n is `MATE - n`. `weights` in `engine.rs` treats all scores beyond `DECIDED` alike except mates; without that exception, a character with a temperature stops playing the mates it finds.
 - **Error paths.** A failed network load or search must leave the game usable (no AI move, a message), never panic across the FFI.
 - **`#[func]` boundary contracts.** Methods that GDScript calls must (a) accept Godot-native types (`i64`, `f64`, `Variant`, `Array`, `VarDictionary`) on the boundary, (b) handle "no model loaded" via `godot_warn!` + a sensible fallback (empty Array, `Variant::nil()`), (c) never panic on a recoverable input.
 
