@@ -1,15 +1,14 @@
 //! How many search threads suit this device.
 //!
-//! Phones mix fast and slow cores. On a Snapdragon 480 (2 fast + 6 slow) the
-//! network runs about 4x slower on a slow core, and the search waits for
-//! every thread, so a thread that lands on a slow core costs more than it
-//! brings. Only the fast cores are counted.
+//! Phones mix fast and slow cores. The slow ones add little to a search, and
+//! Android needs them: with all cores busy, a phone can freeze. Only the fast
+//! cores are counted.
 
 use std::fs;
 use std::path::Path;
 
-/// Beyond this the threads mostly repeat each other's work.
-const MAX_THREADS: usize = 4;
+/// Each thread remembers 91 MB about which moves were good.
+const MAX_THREADS: usize = 2;
 /// A core counts as fast from this share of the best core's rating. The
 /// slow cores of that Snapdragon are rated at 52 %.
 const FAST_SHARE: f64 = 0.6;
@@ -21,10 +20,10 @@ pub fn search_threads() -> usize {
     fast_cores(&ratings(Path::new(CPU_DIR))).len().clamp(1, MAX_THREADS)
 }
 
-/// Keeps the calling thread on the fast cores until dropped. Left alone,
-/// Android ran the threads of a two-thread search on slow cores for a third
-/// of the time (50 ms per playout instead of 37). Does nothing when all
-/// cores are alike or the system refuses.
+/// Keeps the calling thread, and the threads it starts, on the fast cores
+/// until dropped. Left alone, Android ran the threads of a two-thread search
+/// on slow cores for a third of the time. Does nothing when all cores are
+/// alike or the system refuses.
 pub struct OnFastCores {
     #[cfg(any(target_os = "linux", target_os = "android"))]
     before: Option<libc::cpu_set_t>,

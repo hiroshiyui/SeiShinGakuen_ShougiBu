@@ -11,8 +11,7 @@
 //! the generated problems unambiguous.
 
 use crate::board::Board;
-use crate::mcts::all_legal_moves;
-use crate::rules::is_check;
+use crate::rules::{all_legal_moves, is_check};
 use crate::types::{Color, Kind, Move, Piece, Square};
 
 /// Search effort cap: positions visited before the solver gives up and

@@ -68,15 +68,15 @@ bin_dir_for() {
 
 for triple in "${TARGETS[@]}"; do
     log "cargo build --release --target $triple (in container)"
-    # The crate dir is mounted read-only at /work; cargo writes to the
-    # named target volume. CARGO_TARGET_DIR must be outside the crate so
+    # native/ (the crate and the engine it depends on) is mounted read-only
+    # at /work; cargo writes to the named target volume. CARGO_TARGET_DIR must be outside the crate so
     # the host tree isn't touched and rust-toolchain.toml is honoured.
     podman run --rm \
-        -v "$REPO_ROOT/native/shogi_core:/work:ro,Z" \
+        -v "$REPO_ROOT/native:/work:ro,Z" \
         -v seishingakuen-cargo-registry:/opt/cargo/registry \
         -v seishingakuen-linux-target:/target \
         -e CARGO_TARGET_DIR=/target \
-        -w /work \
+        -w /work/shogi_core \
         "$IMAGE" \
         cargo build --release --target "$triple"
 

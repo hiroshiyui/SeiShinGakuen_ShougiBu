@@ -100,11 +100,13 @@ text = "[font_size=26][b]清正学園将棋部[/b][/font_size]
 [font_size=22][b]制作[/b][/font_size]
 hiroshiyui
 
-[font_size=22][b]AI モデル[/b][/font_size]
-Bonanza policy + value network
-学習基盤・参考実装: [color=#a4c8ff]ShogiDojo[/color] (GPL-3.0-or-later)
-学習データ: [color=#a4c8ff]Floodgate[/color] 棋譜アーカイブ — shogi-server プロジェクト
-推論ランタイム: [color=#a4c8ff]tract[/color] (ONNX runtime in Rust)
+[font_size=22][b]AI[/b][/font_size]
+K-P 型 NNUE 評価関数 + αβ 探索
+思考エンジン・学習基盤: [color=#a4c8ff]ShogiDojo[/color] (GPL-3.0-or-later)
+探索の手本: [color=#a4c8ff]やねうら王[/color] (GPLv3) — やねうらお 氏と開発者の皆さん
+その源流: [color=#a4c8ff]Stockfish[/color] (GPLv3) — the Stockfish developers
+学習データ: [color=#a4c8ff]shogi_suisho5_depth9[/color] (MIT) — nodchip 氏
+局面の評価値: [color=#a4c8ff]水匠5[/color] — たややん 氏
 
 [font_size=22][b]ゲームエンジン[/b][/font_size]
 [color=#a4c8ff]Godot Engine 4.7.2[/color] (MIT)

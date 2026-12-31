@@ -8,18 +8,18 @@ id = "itou-akira"
 display_name = "伊藤明"
 portrait_dir = "res://assets/characters/students/itou-akira/"
 level = 4
-playouts = 80
+nodes = 3000
 temperature = 0.6
 moods = Array[Dictionary]([{
-"playouts": 80,
+"nodes": 3000,
 "temperature": 0.6,
 "weight": 0.65
 }, {
-"playouts": 128,
+"nodes": 7000,
 "temperature": 0.2,
 "weight": 0.25
 }, {
-"playouts": 128,
+"nodes": 9000,
 "temperature": 0.0,
 "weight": 0.1
 }])

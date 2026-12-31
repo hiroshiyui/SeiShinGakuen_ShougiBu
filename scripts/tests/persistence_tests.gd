@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Settings save/resume + prefs + model extraction. Run headless:
+# Settings save/resume + prefs. Run headless:
 #   godot --headless -s res://scripts/tests/persistence_tests.gd
 #
 # Uses a sandboxed user://test_*.cfg so the developer's real saved game
@@ -42,16 +42,8 @@ func _initialize() -> void:
 	_run("AI の深読み off means one search thread", _test_deep_reading)
 	_run("benchmark is offered once, for Lv 8 only",
 		_test_benchmark_offer)
-	_run("atomic copy writes destination, leaves no .tmp",
-		_test_atomic_copy_no_tmp_leak)
-	_run("atomic copy preserves byte content",
-		_test_atomic_copy_byte_for_byte)
 	_run("write_file replaces a file whole and fails cleanly",
 		_test_write_file)
-	_run("atomic copy fails cleanly on missing source",
-		_test_atomic_copy_missing_source)
-	_run("model extraction re-runs when user:// copy is stale",
-		_test_needs_extract_detects_stale_copy)
 	_run("character records count wins/losses and round-trip through prefs",
 		_test_character_records_roundtrip)
 	_run("corrupt character records load as zero without aborting",
@@ -239,36 +231,36 @@ func _test_think_time() -> String:
 	if _settings.ai_dials()["time_limit_ms"] != 9000:
 		return "standard time changed the Lv 7 limit"
 	_settings.set_think_time(0)
-	if _settings.ai_dials()["time_limit_ms"] != 4500 or _settings.ai_base_dials()["time_limit_ms"] != 4500:
+	if _settings.ai_dials()["time_limit_ms"] != 4500:
 		return "fast time did not halve the Lv 7 limit"
 	_settings.set_think_time(99)
 	if _settings.think_time != 0:
 		return "out-of-range think time was accepted"
-	_settings.set_benchmark_result(47.0, 2, 68.0)
+	_settings.set_benchmark_result(660_000.0, 2, 330_000.0)
 	var fresh := _SettingsScript.new()
 	fresh._set_storage_paths_for_test(_TEST_SAVE, _TEST_PREFS)
 	fresh._load_prefs()
-	if fresh.think_time != 0 or fresh.ms_per_playout != 47.0 or fresh.ms_one_thread != 68.0 or fresh.search_threads != 2:
+	if fresh.think_time != 0 or fresh.nodes_per_sec != 660_000.0 or fresh.nodes_per_sec_one_thread != 330_000.0 or fresh.search_threads != 2:
 		return "did not survive prefs round-trip"
 	_settings.set_think_time(_settings.THINK_TIME_DEFAULT)
-	# 17 ms: desktop, 36 / 68 ms: Nokia G50 with two threads / one,
-	# 500 ms: too slow for any preset.
-	for c in [[17.0, 0], [36.0, 1], [68.0, 2], [500.0, 3]]:
+	# Positions per second: desktop, a fast phone, Nokia G50 with two threads /
+	# one, too slow for any preset.
+	for c in [[1_800_000.0, 0], [900_000.0, 1], [660_000.0, 2], [330_000.0, 3], [50_000.0, 3]]:
 		if _settings.recommended_think_time(c[0]) != c[1]:
-			return "%s ms recommends %d" % [c[0], _settings.recommended_think_time(c[0])]
+			return "%s per second recommends %d" % [c[0], _settings.recommended_think_time(c[0])]
 	var f := FileAccess.open(_TEST_PREFS, FileAccess.WRITE)
-	f.store_string('[ai]\n\nthink_time=9\nms_per_playout=47.0\nms_one_thread=68.0\nsearch_threads=2\nmeasured_by="0.0.0"\n')
+	f.store_string('[ai]\n\nthink_time=9\nnodes_per_sec=660000.0\nnodes_per_sec_one_thread=330000.0\nsearch_threads=2\nmeasured_by="0.0.0"\n')
 	f.close()
 	fresh._load_prefs()
 	if fresh.think_time != _settings.THINK_TIME_DEFAULT:
 		return "out-of-range think time was loaded"
-	if fresh.ms_per_playout != 0.0 or fresh.search_threads != 0:
+	if fresh.nodes_per_sec != 0.0 or fresh.search_threads != 0:
 		return "kept a benchmark from another app version"
 	return ""
 
 func _test_deep_reading() -> String:
-	_settings.set_benchmark_result(47.0, 2, 68.0)
-	if not _settings.deep_reading or _settings.ai_threads() != 2 or _settings.playout_ms() != 47.0:
+	_settings.set_benchmark_result(660_000.0, 2, 330_000.0)
+	if not _settings.deep_reading or _settings.ai_threads() != 2 or _settings.search_speed() != 660_000.0:
 		return "should be on by default and use the measured threads"
 	_settings.set_deep_reading(false)
 	var fresh := _SettingsScript.new()
@@ -276,7 +268,7 @@ func _test_deep_reading() -> String:
 	fresh._load_prefs()
 	if fresh.deep_reading:
 		return "did not survive prefs round-trip"
-	if fresh.ai_threads() != 1 or fresh.playout_ms() != 68.0:
+	if fresh.ai_threads() != 1 or fresh.search_speed() != 330_000.0:
 		return "off must mean one thread and its own measurement"
 	fresh.set_benchmark_result(0.0, 0, 0.0)
 	if fresh.ai_threads() != 1:
@@ -291,7 +283,7 @@ func _test_benchmark_offer() -> String:
 	fresh._set_storage_paths_for_test(_TEST_SAVE, _TEST_PREFS)
 	if fresh.should_offer_benchmark(7) or not fresh.should_offer_benchmark(8):
 		return "should be offered for Lv 8 only"
-	fresh.set_benchmark_result(47.0, 2, 68.0)
+	fresh.set_benchmark_result(660_000.0, 2, 330_000.0)
 	if fresh.should_offer_benchmark(8):
 		return "offered although already measured"
 	fresh.set_benchmark_result(0.0, 0, 0.0)
@@ -301,64 +293,6 @@ func _test_benchmark_offer() -> String:
 	again._load_prefs()
 	if again.should_offer_benchmark(8):
 		return "offered again after a restart"
-	return ""
-
-# --- atomic resource copy -----------------------------------------------
-#
-# model_absolute_path itself short-circuits on `editor` builds, so we
-# can't exercise it from a desktop test. Instead drive the underlying
-# _atomic_copy_resource helper directly with a small dummy resource —
-# the same code path runs on Android.
-
-const _DUMMY_DST := "user://test_atomic_copy.bin"
-
-func _test_atomic_copy_no_tmp_leak() -> String:
-	if FileAccess.file_exists(_DUMMY_DST):
-		DirAccess.remove_absolute(_DUMMY_DST)
-	if FileAccess.file_exists(_DUMMY_DST + ".tmp"):
-		DirAccess.remove_absolute(_DUMMY_DST + ".tmp")
-	var ok: bool = _settings._atomic_copy_resource("res://project.godot", _DUMMY_DST)
-	var leaked := FileAccess.file_exists(_DUMMY_DST + ".tmp")
-	var landed := FileAccess.file_exists(_DUMMY_DST)
-	DirAccess.remove_absolute(_DUMMY_DST)
-	if not ok:
-		return "_atomic_copy_resource returned false"
-	if leaked:
-		return ".tmp file left behind after successful copy"
-	if not landed:
-		return "destination file not created"
-	return ""
-
-func _test_atomic_copy_byte_for_byte() -> String:
-	if FileAccess.file_exists(_DUMMY_DST):
-		DirAccess.remove_absolute(_DUMMY_DST)
-	_settings._atomic_copy_resource("res://project.godot", _DUMMY_DST)
-	var src_bytes := FileAccess.get_file_as_bytes("res://project.godot")
-	var dst_bytes := FileAccess.get_file_as_bytes(_DUMMY_DST)
-	DirAccess.remove_absolute(_DUMMY_DST)
-	if src_bytes.size() != dst_bytes.size():
-		return "size mismatch: %d vs %d" % [src_bytes.size(), dst_bytes.size()]
-	if src_bytes != dst_bytes:
-		return "byte content differs from source"
-	return ""
-
-func _test_needs_extract_detects_stale_copy() -> String:
-	if FileAccess.file_exists(_DUMMY_DST):
-		DirAccess.remove_absolute(_DUMMY_DST)
-	if not _settings._needs_extract("res://project.godot", _DUMMY_DST):
-		return "missing destination should need extraction"
-	_settings._atomic_copy_resource("res://project.godot", _DUMMY_DST)
-	if _settings._needs_extract("res://project.godot", _DUMMY_DST):
-		return "fresh identical copy should not need extraction"
-	# Simulate an app update shipping a different-sized model under the
-	# same filename: the existing user:// copy must be considered stale.
-	var f := FileAccess.open(_DUMMY_DST, FileAccess.WRITE)
-	f.store_buffer(PackedByteArray([1, 2, 3]))
-	f.close()
-	var stale: bool = _settings._needs_extract("res://project.godot", _DUMMY_DST)
-	DirAccess.remove_absolute(_DUMMY_DST)
-	if not stale:
-		return "size-mismatched copy should need extraction"
 	return ""
 
 func _test_character_records_roundtrip() -> String:
@@ -454,7 +388,7 @@ func _test_save_wrong_types() -> String:
 	return ""
 
 func _test_write_file() -> String:
-	var path := _DUMMY_DST
+	var path := "user://test_write_file.bin"
 	if _settings.write_file(path, "a longer first version".to_utf8_buffer()) != OK:
 		return "first write failed"
 	if _settings.write_file(path, "second".to_utf8_buffer()) != OK:
@@ -466,17 +400,4 @@ func _test_write_file() -> String:
 	DirAccess.remove_absolute(path)
 	if _settings.write_file("user://no_such_dir/x.bin", "x".to_utf8_buffer()) == OK:
 		return "write into a missing directory reported OK"
-	return ""
-
-func _test_atomic_copy_missing_source() -> String:
-	var ok: bool = _settings._atomic_copy_resource(
-		"res://this/does/not/exist.bin", _DUMMY_DST)
-	if ok:
-		return "expected false on missing source"
-	if FileAccess.file_exists(_DUMMY_DST):
-		DirAccess.remove_absolute(_DUMMY_DST)
-		return "destination created despite missing source"
-	if FileAccess.file_exists(_DUMMY_DST + ".tmp"):
-		DirAccess.remove_absolute(_DUMMY_DST + ".tmp")
-		return ".tmp left behind after missing-source failure"
 	return ""

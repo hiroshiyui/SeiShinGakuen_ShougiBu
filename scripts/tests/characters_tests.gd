@@ -7,7 +7,7 @@ extends SceneTree
 # - _settings.list_characters discovery (Android-specific .tres.remap
 #   handling already broke the picker once; a test would have caught
 #   it instantly)
-# - profile field shape (level in 1..8, playouts > 0, portrait_dir
+# - profile field shape (level in 1..8, nodes > 0, portrait_dir
 #   pointing at a real directory)
 # - _settings.load_character lookup
 # - sort order (weakest -> strongest)
@@ -26,8 +26,7 @@ func _initialize() -> void:
 	_run("list_characters is sorted by level ascending", _test_sort_order)
 	_run("each level 1..8 has exactly one character", _test_levels_unique)
 	_run("every profile has non-empty id and display_name", _test_required_fields)
-	_run("playouts > 0 and temperature in [0, 2]", _test_strength_dials)
-	_run("several search threads read further", _test_overthink)
+	_run("nodes > 0 and temperature in [0, 2]", _test_strength_dials)
 	_run("in trouble, five moves get triple the thinking", _test_dig_in)
 	_run("levels search deeper and longer than the one below", _test_level_order)
 	_run("moods well-formed and roll_dials stays in range", _test_moods)
@@ -107,8 +106,8 @@ func _test_required_fields() -> String:
 
 func _test_strength_dials() -> String:
 	for c in _settings.list_characters():
-		if c.playouts <= 0:
-			return "%s: playouts=%d" % [c.id, c.playouts]
+		if c.nodes <= 0:
+			return "%s: nodes=%d" % [c.id, c.nodes]
 		if c.temperature < 0.0 or c.temperature > 2.0:
 			return "%s: temperature=%.2f outside [0, 2]" % [c.id, c.temperature]
 	return ""
@@ -126,17 +125,10 @@ func _test_level_order() -> String:
 			continue
 		var below: Dictionary = by_level[lvl - 1]
 		var here: Dictionary = by_level[lvl]
-		if here["playouts"] <= below["playouts"] or here["time_limit_ms"] <= below["time_limit_ms"]:
+		if here["nodes"] <= below["nodes"] or here["time_limit_ms"] <= below["time_limit_ms"]:
 			return "level %d does not search more than level %d" % [lvl, lvl - 1]
 		if here["temperature"] >= below["temperature"]:
 			return "level %d is not less random than level %d" % [lvl, lvl - 1]
-	return ""
-
-func _test_overthink() -> String:
-	if CharacterProfile.playouts_with_threads(80, 1) != 80:
-		return "one thread must keep the playouts"
-	if CharacterProfile.playouts_with_threads(80, 2) != 112 or CharacterProfile.playouts_with_threads(80, 4) != 112:
-		return "several threads must read 1.4 times as far"
 	return ""
 
 func _test_dig_in() -> String:
@@ -154,10 +146,10 @@ func _test_dig_in() -> String:
 		return "dug in for %d moves" % moves
 	if CharacterProfile.dig_in_moves(0.2, 0) != 5:
 		return "still in trouble after that must start again"
-	var dials := {playouts = 80, temperature = 0.6, time_limit_ms = 6000}
-	if CharacterProfile.dug_in(dials) != {playouts = 240, temperature = 0.6, time_limit_ms = 18000}:
-		return "must triple playouts and time, and nothing else"
-	if dials["playouts"] != 80:
+	var dials := {nodes = 80, temperature = 0.6, time_limit_ms = 6000}
+	if CharacterProfile.dug_in(dials) != {nodes = 240, temperature = 0.6, time_limit_ms = 18000}:
+		return "must triple nodes and time, and nothing else"
+	if dials["nodes"] != 80:
 		return "changed the dials it was given"
 	return ""
 
@@ -168,21 +160,21 @@ func _test_moods() -> String:
 				return "%s: mood entry is not a Dictionary" % c.id
 			if float(m.get("weight", 0.0)) <= 0.0:
 				return "%s: mood weight must be > 0" % c.id
-			if int(m.get("playouts", c.playouts)) <= 0:
-				return "%s: mood playouts <= 0" % c.id
-			if int(m.get("playouts", c.playouts)) > 128:
-				return "%s: mood playouts > 128 (too slow on arm64)" % c.id
+			if int(m.get("nodes", c.nodes)) <= 0:
+				return "%s: mood nodes <= 0" % c.id
+			if int(m.get("nodes", c.nodes)) > 1_000_000:
+				return "%s: mood nodes > 1,000,000 (too slow on a phone)" % c.id
 			var t := float(m.get("temperature", c.temperature))
 			if t < 0.0 or t > 2.0:
 				return "%s: mood temperature %.2f outside [0, 2]" % [c.id, t]
 		var seen_variants := {}
 		for _i in range(200):
 			var d: Dictionary = c.roll_dials()
-			if not d.has("playouts") or not d.has("temperature"):
+			if not d.has("nodes") or not d.has("temperature"):
 				return "%s: roll_dials missing keys" % c.id
-			if int(d["playouts"]) <= 0:
-				return "%s: rolled playouts <= 0" % c.id
-			seen_variants[int(d["playouts"])] = true
+			if int(d["nodes"]) <= 0:
+				return "%s: rolled nodes <= 0" % c.id
+			seen_variants[int(d["nodes"])] = true
 		if c.moods.is_empty() and seen_variants.size() != 1:
 			return "%s: no moods but roll varied" % c.id
 		if c.moods.size() > 1 and seen_variants.size() < 2:

@@ -87,7 +87,7 @@ var _expression_textures: Dictionary = {}
 # Copy of the portrait node that holds the outgoing face on top while it
 # fades out, giving a cross-fade between expressions.
 const EXPR_FADE_SEC := 0.25
-# The search's rating of a single move is noisy at the low playout
+# The search's rating of a single move is noisy at the low node
 # counts weak characters use, so the mood follows a running blend of it
 # rather than each raw value (weight of the newest move).
 const EXPR_WIN_RATE_BLEND := 0.6
@@ -440,14 +440,13 @@ func _load_ai_if_needed() -> void:
 	if Settings.mode == Settings.Mode.H_VS_H or _lan:
 		_ai_enabled = false
 		return
-	var abs_path: String = Settings.model_absolute_path()
-	if abs_path == "" or not bool(_core.load_model(abs_path)):
-		push_error("load_model failed: %s" % abs_path)
+	if not bool(_core.load_model(Settings.MODEL_PATH)):
+		push_error("load_model failed: %s" % Settings.MODEL_PATH)
 		_ai_enabled = false
 		return
 	_ai_enabled = true
 	# Load the opening book once. Small JSON, FileAccess works on
-	# Android; failure is non-fatal — the AI just always thinks via MCTS.
+	# Android; failure is non-fatal — the AI just always searches.
 	_load_opening_book()
 	_character = Settings.load_character(Settings.selected_character_id)
 	# Prefer the selected character's display name over LEVEL_NAMES so
@@ -469,8 +468,8 @@ func _show_ai_load_error() -> void:
 func _load_opening_book() -> void:
 	const BOOK_PATH := "res://assets/opening_book.json"
 	if not ResourceLoader.exists(BOOK_PATH) and not FileAccess.file_exists(BOOK_PATH):
-		# Optional asset — nothing shipped means MCTS-only behaviour,
-		# which is the same as before the book existed.
+		# Optional asset — nothing shipped means the AI always
+		# searches.
 		return
 	var f := FileAccess.open(BOOK_PATH, FileAccess.READ)
 	if f == null:
@@ -799,10 +798,9 @@ func _maybe_start_ai_turn() -> void:
 	# turn (see CharacterProfile.moods).
 	var params: Dictionary = Settings.ai_dials()
 	var temperature: float = float(params["temperature"])
-	# Try the opening book first — for known positions this skips the
-	# ~150 ms MCTS search entirely and gives the AI varied openings
-	# without the policy net's bias toward a single line. `null` =
-	# position not in book → fall through to MCTS as before.
+	# Try the opening book first: it gives the AI varied openings, where a
+	# search would keep playing the same line. `null` = position not in
+	# book → search.
 	var book_move: Variant = _core.opening_book_pick(temperature)
 	if book_move != null:
 		_thinking = true  # so _refresh_all disables player input
@@ -835,11 +833,16 @@ func _maybe_start_ai_turn() -> void:
 	_think_thread = Thread.new()
 	_think_thread.start(_run_ai_think.bind(params))
 
+# True while a worker thread is using _core.
+func _is_searching() -> bool:
+	return (_think_thread != null and _think_thread.is_alive()) \
+		or (_teacher_thread != null and _teacher_thread.is_alive())
+
 func _ai_threads() -> int:
 	var threads: int = Settings.ai_threads()
 	return threads if threads > 0 else int(_core.search_threads())
 
-# Same natural-pause delay the MCTS path uses so a book-driven move
+# Same natural-pause delay the search path uses so a book-driven move
 # doesn't snap onto the board instantly while the human is still
 # absorbing their last move.
 func _run_book_move_with_pause(mv: Dictionary) -> void:
@@ -855,14 +858,13 @@ func _run_book_move_with_pause(mv: Dictionary) -> void:
 
 func _run_ai_think(params: Dictionary) -> Variant:
 	var threads := _ai_threads()
-	var playouts := CharacterProfile.playouts_with_threads(int(params["playouts"]), threads)
 	var temperature: float = params["temperature"]
 	var limit_ms: int = params["time_limit_ms"]
 	var started := Time.get_ticks_msec()
-	var mv: Variant = _core.think_sampled(playouts, temperature, limit_ms, threads)
+	var mv: Variant = _core.think(int(params["nodes"]), temperature, limit_ms, threads)
 	if OS.is_debug_build():
-		print("[ai] %d playouts (+ %d kept) in %d ms, %d threads" % [
-			_core.last_think_playouts(), _core.last_think_kept(), Time.get_ticks_msec() - started, threads])
+		print("[ai] %d positions in %d ms, %d threads" % [
+			_core.last_search_nodes(), Time.get_ticks_msec() - started, threads])
 	return mv
 
 func _process(_delta: float) -> void:
@@ -1352,13 +1354,12 @@ func _start_gameover_comment() -> void:
 	_update_comment_placeholder()
 	_comment_stop = ClassDB.instantiate("SearchStop")
 	_comment_thread = Thread.new()
+	# That thread has a search memory of its own; the finished game needs none.
+	_core.free_search_memory()
 	_comment_thread.start(_run_gameover_comment.bind(
-		_core.move_log_packed(), candidates, Settings.model_absolute_path(), _comment_stop,
-		mini(_ai_threads(), COMMENT_MAX_THREADS)))
+		_core.move_log_packed(), candidates, _comment_stop))
 
 const _COMMENT_THINKING := "加藤先生が検討中..."
-# These searches are short, and more threads would mostly repeat each other.
-const COMMENT_MAX_THREADS := 2
 
 # Cycles the dots, so it shows that she is still at it.
 func _update_comment_placeholder() -> void:
@@ -1369,11 +1370,10 @@ func _update_comment_placeholder() -> void:
 # Worker thread: analyses each candidate move on a private ShogiCore
 # and returns the worst one as an Analyzer entry (with `ply`), or {}.
 func _run_gameover_comment(packed: PackedInt32Array, candidates: Array[int],
-		model_path: String, stop: RefCounted, threads: int) -> Dictionary:
+		stop: RefCounted) -> Dictionary:
 	var core: Object = ClassDB.instantiate("ShogiCore")
 	core.stop_with(stop)
-	core.set_suggest_threads(threads)
-	if model_path == "" or not bool(core.load_model(model_path)):
+	if not bool(core.load_model(Settings.MODEL_PATH)):
 		return {}
 	var analyses: Array = []
 	analyses.resize(packed.size())
@@ -1588,6 +1588,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_handle_back()
+	elif what == NOTIFICATION_APPLICATION_PAUSED and _core != null and not _is_searching():
+		# In the background Android ends big apps first. A search learns this
+		# again within seconds.
+		_core.free_search_memory()
 
 func _handle_back() -> void:
 	var f: int = Engine.get_process_frames()
@@ -1794,9 +1798,8 @@ func _on_teacher_pressed() -> void:
 		return
 	_clear_selection()
 	_clear_suggestion_preview()
-	# Reuse _thinking to block board/hand input while the search runs —
-	# both threads mutate the shared _core board state (apply/undo during
-	# playouts) so the main thread must not touch it concurrently.
+	# Reuse _thinking to block board/hand input while the search runs: the
+	# main thread must not touch the shared _core meanwhile.
 	_thinking = true
 	_teacher_thinking = true
 	_set_player_expression("thinking")
@@ -1805,17 +1808,17 @@ func _on_teacher_pressed() -> void:
 	_teacher_btn.disabled = true
 	_history_btn.disabled = true
 	_jishogi_btn.visible = false
-	var dials: Dictionary = Settings.ai_base_dials()
 	_arm_search_stop()
 	_teacher_thread = Thread.new()
-	_teacher_thread.start(_run_teacher_think.bind(
-		mini(int(dials["playouts"]), TEACHER_MAX_PLAYOUTS), int(dials["time_limit_ms"])))
+	_teacher_thread.start(_run_teacher_think.bind(_ai_threads()))
 
-# Lv 8's own playouts would make every hint take her whole time limit.
-const TEACHER_MAX_PLAYOUTS := 128
+# 加藤先生 gives the same good advice against every opponent. About two seconds
+# on a mid-range phone.
+const TEACHER_NODES := 1_000_000
+const TEACHER_LIMIT_MS := 5000
 
-func _run_teacher_think(playouts: int, time_limit_ms: int) -> Variant:
-	return _core.suggest_moves_mcts(3, playouts, time_limit_ms)
+func _run_teacher_think(threads: int) -> Variant:
+	return _core.suggest_moves(3, TEACHER_NODES, TEACHER_LIMIT_MS, threads)
 
 func _finish_teacher_think() -> void:
 	var result: Variant = _teacher_thread.wait_to_finish()
@@ -1869,7 +1872,7 @@ func _show_suggestions_panel() -> void:
 		_suggestions_panel, "modulate:a", 1.0, Settings.anim(_SUGGESTIONS_FADE))
 
 func _format_suggestion(m: Dictionary) -> String:
-	var win_rate: float = float(m.get("win_rate", m.get("score", 0.0)))
+	var win_rate: float = float(m["win_rate"])
 	var pct := int(round(win_rate * 100.0))
 	var notation: String
 	var to: Vector2i = Vector2i(m["to"])

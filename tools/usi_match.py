@@ -79,10 +79,9 @@ def summary(name, times, nodes=()):
         return
     line = f"{name}: {len(times)} moves, median {statistics.median(times):.1f} s, max {max(times):.1f} s"
     if any(nodes):
-        # Median of the moves: near a repetition or a mate many playouts skip
-        # the network, and a plain average then makes the device look fast.
-        per_move = [1000 * t / n for t, n in zip(times, nodes) if n]
-        line += f", {statistics.median(per_move):.0f} ms per playout"
+        # Median of the moves: near a mate the search can end at once.
+        per_move = [n / t for t, n in zip(times, nodes) if n and t]
+        line += f", {statistics.median(per_move):,.0f} positions per second"
     print(line)
 
 
@@ -168,7 +167,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("target", choices=["engine", "app"])
     ap.add_argument("--pc", default=str(PC_ENGINE), help="USI engine command for the PC side")
-    ap.add_argument("--pc-go", default="go nodes 128", help="USI go command for the PC side")
+    ap.add_argument("--pc-go", default="go nodes 100000", help="USI go command for the PC side")
     ap.add_argument("--phone-go", default="go movetime 3000")
     ap.add_argument("--phone-first", action="store_true", help="the phone plays 先手 (engine only)")
     ap.add_argument("--max-moves", type=int, default=320)

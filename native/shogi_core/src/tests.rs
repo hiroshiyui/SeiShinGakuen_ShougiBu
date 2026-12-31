@@ -341,7 +341,7 @@ fn apply_move_rejects_out_of_bounds_destination() {
 
 #[test]
 fn all_legal_moves_rejects_peer_cheats() {
-    use crate::mcts::all_legal_moves;
+    use crate::rules::all_legal_moves;
     use crate::opening_book::parse_usi;
     let mut b = crate::board::Board::default();
     let legal = all_legal_moves(&mut b);

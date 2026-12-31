@@ -1,38 +1,30 @@
 mod board;
 mod cores;
-mod encode;
+mod engine;
 mod kifu;
 mod lan_mdns;
 mod mate;
-mod mcts;
-mod move_index;
 mod movegen;
-mod nn;
 mod opening_book;
 mod rules;
 mod sfen;
 mod types;
 
 #[cfg(test)]
-mod parity_tests;
-#[cfg(test)]
 mod tests;
 
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+use godot::classes::FileAccess;
 use godot::prelude::*;
 
 use crate::board::Board;
-use crate::encode::encode_position;
+use crate::engine::{Effort, Engine, Rated};
 use crate::mate::{DEFAULT_NODE_BUDGET, Defense, Solver, flipped};
-use crate::mcts::{KeptTree, Searcher, all_legal_moves};
 use crate::opening_book::{OpeningBook, format_usi, parse_usi};
-use crate::move_index::encode_move;
-use crate::nn::NeuralNet;
-use crate::rules::{DeclareResult, SennichiteStatus, can_declare_jishogi, detect_sennichite, has_any_legal_move, is_check, is_checkmate, jishogi_points, king_entered, legal_drops, legal_moves_from, pieces_in_opponent_camp};
+use crate::rules::{DeclareResult, SennichiteStatus, all_legal_moves, can_declare_jishogi, detect_sennichite, has_any_legal_move, is_check, is_checkmate, jishogi_points, king_entered, legal_drops, legal_moves_from, pieces_in_opponent_camp};
 use crate::sfen::parse_sfen;
 use crate::types::{Color, Kind, Move, Square};
 
@@ -67,19 +59,11 @@ impl SearchStop {
 #[class(base=RefCounted)]
 pub struct ShogiCore {
     board: Board,
-    nn: Option<NeuralNet>,
+    engine: Option<Engine>,
     book: OpeningBook,
     /// Win rate (0..1, mover's perspective) of the move the last
-    /// `think_sampled` call returned; negative when unknown.
+    /// `think` call returned; negative when unknown.
     last_think_win_rate: f64,
-    /// Playouts the last think ran, for the log.
-    last_think_playouts: u32,
-    /// Visits it had carried over from the search before.
-    last_think_kept: u32,
-    /// The last `think_sampled` search, for the next one to start from.
-    kept: Option<KeptTree>,
-    /// Set by `set_suggest_threads`.
-    suggest_threads: usize,
     /// Set by `stop_with`; ends the searches of this core early.
     stop: Arc<AtomicBool>,
 }
@@ -89,13 +73,9 @@ impl IRefCounted for ShogiCore {
     fn init(_base: Base<RefCounted>) -> Self {
         Self {
             board: Board::default(),
-            nn: None,
+            engine: None,
             book: OpeningBook::default(),
             last_think_win_rate: -1.0,
-            last_think_playouts: 0,
-            last_think_kept: 0,
-            kept: None,
-            suggest_threads: 1,
             stop: Arc::default(),
         }
     }
@@ -235,6 +215,7 @@ impl ShogiCore {
     #[func]
     fn reset_starting(&mut self) {
         self.board.reset_starting();
+        self.free_search_memory();
     }
 
     #[func]
@@ -420,16 +401,16 @@ impl ShogiCore {
 
     // --- AI -----------------------------------------------------------------
 
+    /// Load the evaluation network. `path` may be a `res://` one.
     #[func]
     fn load_model(&mut self, path: GString) -> bool {
-        match NeuralNet::load(&PathBuf::from(path.to_string())) {
-            Ok(nn) => {
-                self.nn = Some(nn);
-                self.kept = None;
+        match Engine::new(FileAccess::get_file_as_bytes(&path).as_slice()) {
+            Ok(engine) => {
+                self.engine = Some(engine);
                 true
             }
             Err(e) => {
-                godot_warn!("load_model failed: {e}");
+                godot_warn!("load_model failed: {path}: {e}");
                 false
             }
         }
@@ -437,125 +418,53 @@ impl ShogiCore {
 
     #[func]
     fn has_model(&self) -> bool {
-        self.nn.is_some()
+        self.engine.is_some()
     }
 
-    /// Policy-only move suggestions for 先生 (teacher) mode. Runs a single
-    /// NN forward pass, softmaxes the policy logits over legal moves, and
-    /// returns the top `top_k` as move dicts with an added `score` field
-    /// (prior probability, 0..1). Cheap (~few ms) so safe to call on the
-    /// main thread. Empty if no model / no legal moves.
+    /// Give back what the searches of this game have learned: about 250 MB
+    /// with two threads. The next search starts afresh. Done by itself for a
+    /// new game (`reset_starting`).
     #[func]
-    fn suggest_moves(&mut self, top_k: i64) -> Array<VarDictionary> {
-        let Some(nn) = self.nn.as_ref() else {
-            godot_warn!("suggest_moves called before load_model");
-            return Array::new();
-        };
-        let legal = all_legal_moves(&mut self.board);
-        if legal.is_empty() {
-            return Array::new();
+    fn free_search_memory(&mut self) {
+        if let Some(engine) = self.engine.as_mut() {
+            engine.forget();
         }
-        let (policy, _value) = match nn.forward(&encode_position(&self.board)) {
-            Ok(p) => p,
-            Err(e) => {
-                godot_warn!("suggest_moves: nn.forward failed: {e}");
-                return Array::new();
-            }
-        };
-        let stm = self.board.side_to_move;
-        let mut logits: Vec<f32> = legal
-            .iter()
-            .map(|&mv| {
-                let idx = encode_move(mv, stm).unwrap_or(0);
-                policy.get(idx).copied().unwrap_or(f32::MIN)
-            })
-            .collect();
-        let m = logits.iter().copied().fold(f32::MIN, f32::max);
-        for l in &mut logits {
-            *l = (*l - m).exp();
-        }
-        let sum: f32 = logits.iter().sum();
-        if sum > 0.0 {
-            for l in &mut logits {
-                *l /= sum;
-            }
-        }
-        let mut scored: Vec<(Move, f32)> =
-            legal.iter().zip(logits.iter()).map(|(&mv, &p)| (mv, p)).collect();
-        scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-        let k = (top_k.max(1) as usize).min(scored.len());
-        let mut out = Array::new();
-        for (mv, p) in scored.into_iter().take(k) {
-            let mut d = move_to_dict(mv);
-            d.set("score", p as f64);
-            out.push(&d);
-        }
-        out
     }
 
-    /// Let `stop` end the searches from now on (`think_sampled` and
-    /// `suggest_moves_mcts`): each then returns within about one playout, with
-    /// whatever it has. Call it before the search starts.
+    /// Let `stop` end the searches from now on (`think` and `suggest_moves`):
+    /// each then returns within a few milliseconds, with whatever it has. Call
+    /// it before the search starts.
     #[func]
     fn stop_with(&mut self, stop: Gd<SearchStop>) {
         self.stop = stop.bind().flag.clone();
     }
 
-    /// Positions `suggest_moves_mcts` evaluates at a time from now on (1 at
-    /// first), see `search_threads`.
-    #[func]
-    fn set_suggest_threads(&mut self, threads: i64) {
-        self.suggest_threads = threads.clamp(1, 16) as usize;
-    }
-
-    /// MCTS-backed move suggestions for 先生 (teacher) mode. Runs a full
-    /// search for `playouts` iterations, then returns the top `top_k` root
-    /// moves sorted by visit count. Each dict has the same fields as
-    /// `legal_moves_from` plus `visits` (i64) and `win_rate` (f64, 0..1 from
-    /// the current player's perspective — search-backed, not policy-only).
-    /// `time_limit_ms` works as in `think_sampled`.
+    /// The `top_k` best moves, for 加藤先生's hints and the game analysis. The
+    /// same dicts as `legal_moves_from` plus `win_rate` (0..1, for the side to
+    /// move), best first. Empty without a model or when the game is over.
+    /// The limits work as in `think`.
     /// Blocks for the duration of the search — call from a Godot `Thread`.
     #[func]
-    fn suggest_moves_mcts(&mut self, top_k: i64, playouts: i64, time_limit_ms: i64) -> Array<VarDictionary> {
-        let Some(nn) = self.nn.as_ref() else {
-            godot_warn!("suggest_moves_mcts called before load_model");
+    fn suggest_moves(&mut self, top_k: i64, nodes: i64, time_limit_ms: i64, threads: i64) -> Array<VarDictionary> {
+        let Some(engine) = self.engine.as_mut() else {
+            godot_warn!("suggest_moves called before load_model");
             return Array::new();
         };
-        let n = playouts.max(1) as u32;
-        let k = top_k.max(1) as usize;
-        let mut searcher = Searcher::new(nn);
-        searcher.stop_on(&self.stop);
-        searcher.set_threads(self.suggest_threads);
-        // Temperature is irrelevant for suggestions — we only consume the
-        // populated tree, not the sampled move.
-        let _ = searcher.sample_move(&mut self.board, n, 0.0, time_limit(time_limit_ms));
-        let mut out = Array::new();
-        for (mv, visits, q) in searcher.top_k_root_children(k) {
-            let mut d = move_to_dict(mv);
-            d.set("visits", visits as i64);
-            let win_rate = ((q + 1.0) / 2.0).clamp(0.0, 1.0) as f64;
-            d.set("win_rate", win_rate);
-            out.push(&d);
-        }
-        out
-    }
-
-    /// Run MCTS from the current position and return the best move as a
-    /// `VarDictionary` (same shape as `legal_moves_from`). Returns `null` if
-    /// no model is loaded or the search found no legal moves.
-    ///
-    /// This is synchronous and will block for the duration of the search.
-    /// GDScript is expected to call it from a `Thread` to avoid UI stalls.
-    #[func]
-    fn think_best_move(&mut self, playouts: i64) -> Variant {
-        self.think_sampled(playouts, 0.0, 0, 1)
+        let effort = effort(nodes, time_limit_ms, threads);
+        let rated = engine.rate(&self.board, effort, top_k.max(1) as usize, &self.stop);
+        rated
+            .iter()
+            .map(|r| {
+                let mut d = move_to_dict(r.mv);
+                d.set("win_rate", f64::from(r.win_rate()));
+                d
+            })
+            .collect()
     }
 
     /// Load the opening book from a JSON string. Small file (~few KB)
-    /// so we hand it across the FFI as content rather than a path —
-    /// sidesteps the `res://` extraction dance the ONNX model needs on
-    /// Android. Returns true on success; logs the parse error on
-    /// failure.
+    /// so we hand it across the FFI as content rather than a path.
+    /// Returns true on success; logs the parse error on failure.
     #[func]
     fn load_opening_book_json(&mut self, json: GString) -> bool {
         match OpeningBook::load_from_str(&json.to_string()) {
@@ -571,7 +480,7 @@ impl ShogiCore {
     }
 
     /// Try the opening book at the current position. Returns the move
-    /// dict on hit, `nil` on miss. Caller falls through to think_best_move.
+    /// dict on hit, `nil` on miss. Caller falls through to `think`.
     #[func]
     fn opening_book_pick(&mut self, temperature: f64) -> Variant {
         // The book itself only checks geometry; a wrong entry must not be
@@ -587,81 +496,45 @@ impl ShogiCore {
         self.book.len() as i64
     }
 
-    /// MCTS with visit-count sampling. `temperature == 0.0` is greedy
-    /// (most-visited root move); larger values flatten the
-    /// distribution for weaker / more varied play. The search stops at
-    /// `playouts` or after `time_limit_ms`, whichever comes first (0 = no
-    /// time limit). Blocks for the duration
-    /// of the search — call from a Godot `Thread`.
+    /// Search the current position and choose a move, in the same shape as
+    /// `legal_moves_from`. `null` without a model or when the game is over.
     ///
-    /// `threads`: positions to evaluate at a time, see `search_threads`.
-    ///
-    /// The search starts from what the last one in this game already found
-    /// about the position (`Searcher::resume`); `playouts` come on top.
+    /// `temperature` 0 plays the best move; higher values also play worse
+    /// ones, see `Engine::think`. The search stops after `nodes` positions or
+    /// `time_limit_ms`, whichever comes first (0 = no time limit). `threads`:
+    /// see `search_threads`. Blocks for the duration of the search — call
+    /// from a Godot `Thread`.
     #[func]
-    fn think_sampled(&mut self, playouts: i64, temperature: f64, time_limit_ms: i64, threads: i64) -> Variant {
-        let Some(nn) = self.nn.as_ref() else {
-            godot_warn!("think_sampled called before load_model");
+    fn think(&mut self, nodes: i64, temperature: f64, time_limit_ms: i64, threads: i64) -> Variant {
+        let Some(engine) = self.engine.as_mut() else {
+            godot_warn!("think called before load_model");
             return Variant::nil();
         };
-        let mut searcher = Searcher::new(nn);
-        searcher.stop_on(&self.stop);
-        searcher.set_threads(threads.clamp(1, 16) as usize);
-        if let Some(kept) = self.kept.take() {
-            searcher.resume(kept, &self.board);
-        }
-        let n = playouts.max(1) as u32;
-        let t = temperature.max(0.0) as f32;
-        let picked = searcher.sample_move(&mut self.board, n, t, time_limit(time_limit_ms));
-        self.last_think_win_rate = picked
-            .and_then(|m| searcher.root_child_q(m))
-            .map(|q| ((q + 1.0) / 2.0).clamp(0.0, 1.0) as f64)
-            .unwrap_or(-1.0);
-        self.last_think_playouts = searcher.playouts_done();
-        self.last_think_kept = searcher.visits_kept();
-        self.kept = Some(searcher.keep(&self.board));
-        match picked {
-            Some(m) => move_to_dict(m).to_variant(),
-            None => Variant::nil(),
-        }
+        let effort = effort(nodes, time_limit_ms, threads);
+        let choice = engine.think(&self.board, effort, temperature.max(0.0) as f32, &self.stop);
+        self.last_think_win_rate = choice.as_ref().map_or(-1.0, |c| f64::from(Rated::win_rate(c)));
+        choice.map_or_else(Variant::nil, |c| move_to_dict(c.mv).to_variant())
     }
 
-    /// Playouts the last `think_sampled` ran, not counting what it carried
-    /// over.
+    /// Positions the last `think` or `suggest_moves` searched, for the log.
     #[func]
-    fn last_think_playouts(&self) -> i64 {
-        i64::from(self.last_think_playouts)
+    fn last_search_nodes(&self) -> i64 {
+        self.engine.as_ref().map_or(0, |e| e.nodes() as i64)
     }
 
-    /// Visits the last `think_sampled` carried over from the one before.
-    #[func]
-    fn last_think_kept(&self) -> i64 {
-        i64::from(self.last_think_kept)
-    }
-
-    /// Threads worth using for `think_sampled`: the number of fast cores.
+    /// Threads worth using for a search: the number of fast cores, at most 2.
     #[func]
     fn search_threads(&self) -> i64 {
         cores::search_threads() as i64
     }
 
-    /// Milliseconds per playout with `threads` threads, measured for about
-    /// `time_limit_ms`, for the benchmark. 0 without a model or a legal move.
+    /// Positions searched per second with `threads` threads, measured for
+    /// `time_limit_ms`, for the benchmark. 0 without a model.
     #[func]
-    fn measure_playout_ms(&mut self, time_limit_ms: i64, threads: i64) -> f64 {
-        let Some(nn) = self.nn.as_ref() else { return 0.0 };
-        let mut searcher = Searcher::new(nn);
-        searcher.set_threads(threads.clamp(1, 16) as usize);
-        // The first call also evaluates the root, alone on one thread, which
-        // would weigh heavily in a short measurement.
-        if searcher.sample_move(&mut self.board, 1, 0.0, None).is_none() {
-            return 0.0;
-        }
-        let before = searcher.playouts_done();
-        let started = Instant::now();
-        searcher.sample_move(&mut self.board, u32::MAX, 0.0, time_limit(time_limit_ms.max(1)));
-        let playouts = searcher.playouts_done() - before;
-        started.elapsed().as_secs_f64() * 1000.0 / f64::from(playouts.max(1))
+    fn measure_speed(&mut self, time_limit_ms: i64, threads: i64) -> f64 {
+        let Some(engine) = self.engine.as_mut() else { return 0.0 };
+        let time = Duration::from_millis(time_limit_ms.max(1) as u64);
+        engine.speed(&self.board, time, search_threads(threads), &self.stop)
     }
 
     // --- 詰将棋 -------------------------------------------------------------
@@ -742,10 +615,9 @@ impl ShogiCore {
         GString::from(&crate::sfen::to_sfen(&flipped(&self.board)))
     }
 
-    /// How the AI rates the move its last `think_sampled` call returned:
+    /// How the AI rates the move its last `think` call returned:
     /// win rate 0..1 from the mover's perspective, search-backed. Returns
-    /// a negative number when unknown (no search yet, or the chosen move
-    /// was never visited). Drives the opponent portrait's expression.
+    /// a negative number when unknown (no search yet). Drives the opponent portrait's expression.
     #[func]
     fn last_think_win_rate(&self) -> f64 {
         self.last_think_win_rate
@@ -807,7 +679,15 @@ fn kind_from_i64(kind: i64) -> Option<Kind> {
     Kind::from_u8(u8::try_from(kind).ok()?)
 }
 
-/// Search time limit from GDScript; zero or less means none.
-fn time_limit(ms: i64) -> Option<Duration> {
-    (ms > 0).then(|| Duration::from_millis(ms as u64))
+/// Search limits from GDScript; a time of zero or less means none.
+fn effort(nodes: i64, time_limit_ms: i64, threads: i64) -> Effort {
+    Effort {
+        nodes: nodes.max(1) as u64,
+        time: (time_limit_ms > 0).then(|| Duration::from_millis(time_limit_ms as u64)),
+        threads: search_threads(threads),
+    }
+}
+
+fn search_threads(threads: i64) -> usize {
+    threads.clamp(1, 16) as usize
 }

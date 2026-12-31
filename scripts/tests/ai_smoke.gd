@@ -1,25 +1,24 @@
 extends SceneTree
 
 # End-to-end AI smoke test: load model, ask for one move from the starting
-# position with a tiny playout budget, assert the returned move is legal.
+# position with a tiny search, assert the returned move is legal.
 
 func _initialize() -> void:
 	if not ClassDB.class_exists("ShogiCore"):
 		push_error("ShogiCore not registered")
 		quit(1); return
 	var core: Object = ClassDB.instantiate("ShogiCore")
-	var abs_path: String = Settings.model_absolute_path()
-	print("loading model from: %s" % abs_path)
+	var model_path: String = load("res://scripts/autoload/Settings.gd").MODEL_PATH
 	var t0 := Time.get_ticks_msec()
-	if not bool(core.load_model(abs_path)):
+	if not bool(core.load_model(model_path)):
 		push_error("load_model failed")
 		quit(1); return
 	print("model loaded in %d ms" % (Time.get_ticks_msec() - t0))
 
 	t0 = Time.get_ticks_msec()
-	var mv: Variant = core.think_best_move(32)
+	var mv: Variant = core.think(20_000, 0.0, 0, 1)
 	var dt := Time.get_ticks_msec() - t0
-	print("think_best_move(32) took %d ms -> %s" % [dt, mv])
+	print("20,000 positions took %d ms -> %s" % [dt, mv])
 	if mv == null:
 		push_error("AI returned no move")
 		quit(1); return

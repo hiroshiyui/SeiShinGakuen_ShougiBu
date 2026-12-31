@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Per-move MCTS analysis shared by the 棋譜検討 reviewer (whole game,
+# Per-move analysis shared by the 棋譜検討 reviewer (whole game,
 # evaluation graph) and the in-game 対局終了 dialog (加藤先生's comment
 # on the player's moves). Stateless: every function takes the ShogiCore
 # to work on, which must already have the model loaded.
@@ -11,13 +11,11 @@ extends RefCounted
 const BAD_MOVE_THRESHOLD := 0.30
 const QUESTIONABLE_THRESHOLD := 0.15
 const GOOD_MOVE_THRESHOLD := 0.05
-# Per-ply MCTS budget. Against 400-playout searches on 70 positions,
-# Bonanza v3 rated moves as well at 24-40 playouts as v2 did at 128. 32
-# takes ~2.4 s per move on a mid-range phone, a little less than v2 took.
-const PLAYOUTS := 32
+# Positions to search before and after each move: about half a second each on
+# one core of a mid-range phone.
+const NODES := 150_000
 # Slower phones stop here instead, with a rougher rating.
-const TIME_LIMIT_MS := 3000
-const UNVISITED := -1.0
+const TIME_LIMIT_MS := 2000
 
 # Match Rust kifu::piece_kanji + the FILE_DIGITS / RANK_KANJI tables so
 # engine-recommended moves render in the same notation as the played
@@ -37,14 +35,13 @@ const FILE_DIGIT := ["", "１", "２", "３", "４", "５", "６", "７", "８",
 #   classification  "good" / "neutral" / "questionable" / "blunder"
 #   best_kifu       the engine's pick in 棋譜 notation
 #   mover_is_gote   who played the move
-# Blocks for one search — call from a Thread or between frames.
-static func analyze_ply(core: Object, packed: PackedInt32Array, n: int,
-		playouts: int = PLAYOUTS) -> Dictionary:
+# Blocks for one or two searches — call from a Thread or between frames.
+static func analyze_ply(core: Object, packed: PackedInt32Array, n: int) -> Dictionary:
 	if not bool(core.apply_packed(packed.slice(0, n))):
 		push_warning("analysis: apply_packed failed at ply %d" % n)
 		return {}
 	var stm_is_gote: bool = bool(core.side_to_move_gote())
-	var top: Array = core.suggest_moves_mcts(32, playouts, TIME_LIMIT_MS)
+	var top: Array = core.suggest_moves(1, NODES, TIME_LIMIT_MS, 1)
 	if top.is_empty():
 		return {}
 	var best_q: float = float(top[0]["win_rate"])
@@ -58,9 +55,9 @@ static func analyze_ply(core: Object, packed: PackedInt32Array, n: int,
 	if n > 0:
 		prev_dest = Vector2i(decode_packed_move(packed[n - 1])["to"])
 	var best_kifu: String = format_move_kifu(core, top[0], stm_is_gote, prev_dest)
-	var actual_q: float = find_q_for_move(top, decode_packed_move(packed[n]))
-	if actual_q < 0.0:
-		actual_q = _q_after_move(core, packed, n, playouts)
+	var actual_q: float = best_q
+	if not _is_same_move(top[0], decode_packed_move(packed[n])):
+		actual_q = _q_after_move(core, packed, n)
 	var delta: float = max(0.0, best_q - actual_q)
 	return {
 		sente_winrate = sente_winrate,
@@ -70,14 +67,13 @@ static func analyze_ply(core: Object, packed: PackedInt32Array, n: int,
 		mover_is_gote = stm_is_gote,
 	}
 
-# Evaluates move `n` by searching the position after it, for a move the
-# root search never visited. Moves `core` past the analysed position.
-static func _q_after_move(core: Object, packed: PackedInt32Array, n: int,
-		playouts: int) -> float:
+# Evaluates move `n` by searching the position after it. Moves `core` past
+# the analysed position.
+static func _q_after_move(core: Object, packed: PackedInt32Array, n: int) -> float:
 	if not bool(core.apply_packed(packed.slice(0, n + 1))):
 		push_warning("analysis: apply_packed failed after ply %d" % n)
 		return 0.0
-	var replies: Array = core.suggest_moves_mcts(1, playouts, TIME_LIMIT_MS)
+	var replies: Array = core.suggest_moves(1, NODES, TIME_LIMIT_MS, 1)
 	if replies.is_empty():
 		# The move ended the game. Mate (or 手詰まり) is a win for the
 		# mover, but the search also stops at 千日手: a draw, or a loss
@@ -118,7 +114,7 @@ static func decode_packed_move(packed: int) -> Dictionary:
 static func _idx_to_square(idx: int) -> Vector2i:
 	return Vector2i(idx / 9 + 1, idx % 9 + 1)
 
-# Render a single move (from suggest_moves_mcts output) as a kifu string
+# Render a single move (from suggest_moves output) as a kifu string
 # in the same style as the played move log. No disambiguator, matching
 # the v1 Rust formatter. `core` must still be at the pre-move position.
 static func format_move_kifu(core: Object, mv: Dictionary, mover_is_gote: bool,
@@ -141,28 +137,12 @@ static func format_move_kifu(core: Object, mv: Dictionary, mover_is_gote: bool,
 	var promote_marker: String = "成" if bool(mv["promote"]) else ""
 	return "%s%s%s%s" % [marker, dest, piece_kanji, promote_marker]
 
-# Walks suggest_moves_mcts output looking for the move actually played.
-# Returns UNVISITED when the search has no value for it: the rows for
-# unvisited moves carry a placeholder 50 %, not an evaluation.
-static func find_q_for_move(top: Array, target: Dictionary) -> float:
-	var target_is_drop: bool = target.has("drop_kind")
-	for entry in top:
-		var entry_is_drop: bool = entry.has("drop_kind")
-		if entry_is_drop != target_is_drop:
-			continue
-		if Vector2i(entry["to"]) != Vector2i(target["to"]):
-			continue
-		if target_is_drop:
-			if int(entry["drop_kind"]) == int(target["drop_kind"]):
-				return _visited_q(entry)
-		else:
-			if Vector2i(entry["from"]) == Vector2i(target["from"]) \
-					and bool(entry["promote"]) == bool(target["promote"]):
-				return _visited_q(entry)
-	return UNVISITED
-
-static func _visited_q(entry: Dictionary) -> float:
-	return float(entry["win_rate"]) if int(entry["visits"]) > 0 else UNVISITED
+static func _is_same_move(a: Dictionary, b: Dictionary) -> bool:
+	if a.has("drop_kind") != b.has("drop_kind") or Vector2i(a["to"]) != Vector2i(b["to"]):
+		return false
+	if a.has("drop_kind"):
+		return int(a["drop_kind"]) == int(b["drop_kind"])
+	return Vector2i(a["from"]) == Vector2i(b["from"]) and bool(a["promote"]) == bool(b["promote"])
 
 # The move worth talking about after a game: among the analysed moves
 # played by `for_gote`'s side, the one that gave up the most win rate,

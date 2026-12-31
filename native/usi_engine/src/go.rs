@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-/// Left on the clock for the GUI and the last playout.
+/// Left on the clock for the GUI.
 const MARGIN_MS: u64 = 300;
 /// Share of the remaining main time to use on one move.
 const MOVES_TO_GO: u64 = 40;
@@ -11,7 +11,7 @@ const MOVES_TO_GO: u64 = 40;
 pub struct Go {
     pub infinite: bool,
     pub mate: bool,
-    pub nodes: Option<u32>,
+    pub nodes: Option<u64>,
     movetime: Option<u64>,
     time: [Option<u64>; 2],
     inc: [u64; 2],
@@ -38,7 +38,7 @@ impl Go {
                         "winc" => go.inc[1] = n,
                         "byoyomi" => go.byoyomi = n,
                         "movetime" => go.movetime = Some(n),
-                        _ => go.nodes = Some(n.min(u32::MAX.into()) as u32),
+                        _ => go.nodes = Some(n),
                     }
                 }
                 _ => {}

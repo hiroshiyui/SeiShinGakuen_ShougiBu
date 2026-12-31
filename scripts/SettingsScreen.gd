@@ -95,7 +95,7 @@ func _on_benchmark_pressed() -> void:
 		_bench.cancel()
 		_refresh_bench_info()
 		return
-	_bench.start(Settings.model_absolute_path())
+	_bench.start()
 	_bench_btn.text = "中止"
 
 func _process(_delta: float) -> void:
@@ -104,21 +104,21 @@ func _process(_delta: float) -> void:
 	if _bench.is_running():
 		_bench_info.text = "計測中… %d%%" % int(_bench.progress() * 100.0)
 		return
-	var ms := _bench.finish()
-	if ms <= 0.0:
+	var speed := _bench.finish()
+	if speed <= 0.0:
 		_refresh_bench_info()
 		_bench_info.text = "計測できませんでした。"
 		return
-	Settings.set_benchmark_result(ms, _bench.threads, _bench.one_thread_ms)
+	Settings.set_benchmark_result(speed, _bench.threads, _bench.one_thread_speed)
 	_refresh_bench_info()
-	var best: int = Settings.recommended_think_time(Settings.playout_ms())
+	var best: int = Settings.recommended_think_time(Settings.search_speed())
 	if best != Settings.think_time:
 		_bench_dialog.dialog_text = "この端末では「%s」（通常 %d 秒まで）が\nおすすめです。変更しますか？" % [
 			Settings.THINK_TIMES[best]["name"], Settings.longest_wait_ms(best) / 1000]
 		_bench_dialog.popup_centered()
 
 func _on_recommendation_accepted() -> void:
-	var best: int = Settings.recommended_think_time(Settings.playout_ms())
+	var best: int = Settings.recommended_think_time(Settings.search_speed())
 	Settings.set_think_time(best)
 	_think_time.select(best)
 	_refresh_bench_info()
@@ -127,13 +127,13 @@ func _refresh_bench_info() -> void:
 	if _bench.is_started():
 		return  # the progress text is showing
 	_bench_btn.text = "性能を測る"
-	var ms: float = Settings.playout_ms()
-	if ms <= 0.0:
+	var speed: float = Settings.search_speed()
+	if speed <= 0.0:
 		_bench_info.text = "約 10 秒で、この端末に合う時間を調べます。"
 		return
-	var best: int = Settings.recommended_think_time(ms)
-	_bench_info.text = "Lv 8 の読みの量：1 手に約 %d 回\nおすすめ：%s" % [
-		Settings.top_level_playouts(Settings.think_time, ms), Settings.THINK_TIMES[best]["name"]]
+	var best: int = Settings.recommended_think_time(speed)
+	_bench_info.text = "Lv 8 の読みの量：1 手に約 %d 万局面\nおすすめ：%s" % [
+		Settings.top_level_nodes(Settings.think_time, speed) / 10_000, Settings.THINK_TIMES[best]["name"]]
 
 func _exit_tree() -> void:
 	_bench.cancel()

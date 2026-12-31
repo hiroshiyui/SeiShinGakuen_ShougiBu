@@ -116,7 +116,7 @@ func _pop_back() -> void:
 func _exit_tree() -> void:
 	_stop_analysis()
 
-# Abandon a running analysis and join its thread (at most one playout away).
+# Abandon a running analysis and join its thread (a few milliseconds away).
 func _stop_analysis() -> void:
 	if _analysis_thread != null:
 		_analysis_stop.request()
@@ -230,7 +230,7 @@ func _on_analyze() -> void:
 	_analysis_stop = ClassDB.instantiate("SearchStop")
 	_analysis_progress = 0
 	_analysis_thread = Thread.new()
-	_analysis_thread.start(_run_analysis.bind(_packed, Settings.model_absolute_path(), _analysis_stop))
+	_analysis_thread.start(_run_analysis.bind(_packed, _analysis_stop))
 
 const _ANALYZING_COLOR := Color(0.55, 1.0, 0.65, 1)
 const _BREATH_HALF_SEC := 0.8   # one inhale (or exhale); a full breath is 1.6 s
@@ -273,10 +273,10 @@ func _set_analyze_text_alpha(a: float) -> void:
 
 # Worker thread. Returns one entry per move, or null when the model
 # could not be loaded or the analysis was cancelled.
-func _run_analysis(packed: PackedInt32Array, model_path: String, stop: RefCounted) -> Variant:
+func _run_analysis(packed: PackedInt32Array, stop: RefCounted) -> Variant:
 	var core: Object = ClassDB.instantiate("ShogiCore")
 	core.stop_with(stop)
-	if model_path == "" or not bool(core.load_model(model_path)):
+	if not bool(core.load_model(Settings.MODEL_PATH)):
 		return null
 	var out: Array = []
 	out.resize(packed.size())

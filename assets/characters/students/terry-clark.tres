@@ -8,14 +8,14 @@ id = "terry-clark"
 display_name = "テリー・クラーク"
 portrait_dir = "res://assets/characters/students/terry-clark/"
 level = 6
-playouts = 112
+nodes = 6000
 temperature = 0.2
 moods = Array[Dictionary]([{
-"playouts": 112,
+"nodes": 6000,
 "temperature": 0.2,
 "weight": 0.75
 }, {
-"playouts": 128,
+"nodes": 9000,
 "temperature": 0.0,
 "weight": 0.25
 }])

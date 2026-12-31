@@ -2,8 +2,8 @@
 //! Shogi GUIs and engine-match tools can play against it.
 //! Setup and options: docs/usi-engine.md.
 //!
-//! The rules, search and inference are shogi_core's own source files, so
-//! this always plays exactly like the app's search does.
+//! The rules and the use of the engine are shogi_core's own source files, so
+//! this always plays exactly like the app does.
 
 #[allow(dead_code)]
 #[path = "../../shogi_core/src/board.rs"]
@@ -12,20 +12,11 @@ mod board;
 #[path = "../../shogi_core/src/cores.rs"]
 mod cores;
 #[allow(dead_code)]
-#[path = "../../shogi_core/src/encode.rs"]
-mod encode;
-#[allow(dead_code)]
-#[path = "../../shogi_core/src/mcts.rs"]
-mod mcts;
-#[allow(dead_code)]
-#[path = "../../shogi_core/src/move_index.rs"]
-mod move_index;
+#[path = "../../shogi_core/src/engine.rs"]
+mod engine;
 #[allow(dead_code)]
 #[path = "../../shogi_core/src/movegen.rs"]
 mod movegen;
-#[allow(dead_code)]
-#[path = "../../shogi_core/src/nn.rs"]
-mod nn;
 #[allow(dead_code)]
 #[path = "../../shogi_core/src/rules.rs"]
 mod rules;
@@ -49,16 +40,14 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use board::Board;
+use engine::{Effort, Engine};
 use go::Go;
-use mcts::{KeptTree, Searcher, all_legal_moves};
-use nn::NeuralNet;
 use opening_book::{format_usi, parse_usi};
-use rules::{DeclareResult, can_declare_jishogi, is_check};
+use rules::{DeclareResult, all_legal_moves, can_declare_jishogi, is_check};
 use types::Color;
 
-/// Keeps `go infinite` from using up the memory: each playout keeps the
-/// legal moves of one position.
-const MAX_PLAYOUTS: u32 = 500_000;
+/// The largest number a GUI can set for `Nodes`.
+const MAX_NODES: u64 = 1_000_000_000;
 
 /// One line from the GUI, plus the stop flag of the search it starts. The
 /// reader thread makes a new flag per `go`, so a `stop` that overtakes
@@ -88,9 +77,9 @@ fn main() {
         stop.store(true, Ordering::Relaxed);
     });
 
-    let mut engine = Engine::new();
+    let mut front = FrontEnd::new();
     for line in rx {
-        if !engine.handle(&line) {
+        if !front.handle(&line) {
             break;
         }
     }
@@ -103,34 +92,30 @@ fn say(line: &str) {
     let _ = out.flush();
 }
 
-struct Engine {
+struct FrontEnd {
     board: Board,
     /// Why `board` is not the position the GUI asked for, if it isn't.
     position_error: Option<String>,
-    nn: Option<NeuralNet>,
+    engine: Option<Engine>,
     model: PathBuf,
-    playouts: u32,
+    /// 0 = no limit.
+    nodes: u64,
     temperature: f32,
     threads: usize,
-    /// The app's habit of carrying on from the last search.
-    keep_search: bool,
-    kept: Option<KeptTree>,
 }
 
-impl Engine {
+impl FrontEnd {
     fn new() -> Self {
         let mut board = Board::default();
         board.reset_starting();
         Self {
             board,
             position_error: None,
-            nn: None,
+            engine: None,
             model: default_model(),
-            playouts: 0,
+            nodes: 0,
             temperature: 0.0,
             threads: 1,
-            keep_search: false,
-            kept: None,
         }
     }
 
@@ -143,10 +128,9 @@ impl Engine {
                 say("id name SeiShinGakuen ShougiBu");
                 say("id author Hui-Hong You");
                 say(&format!("option name EvalFile type filename default {}", self.model.display()));
-                say(&format!("option name Playouts type spin default 0 min 0 max {MAX_PLAYOUTS}"));
+                say(&format!("option name Nodes type spin default 0 min 0 max {MAX_NODES}"));
                 say("option name TemperaturePercent type spin default 0 min 0 max 200");
                 say("option name Threads type spin default 1 min 1 max 16");
-                say("option name KeepSearch type check default false");
                 say(&format!("info string this device suits {} search threads", cores::search_threads()));
                 say("usiok");
             }
@@ -155,6 +139,11 @@ impl Engine {
                 // `readyok` out: the GUI then reports the engine as failed.
                 if self.load_model() {
                     say("readyok");
+                }
+            }
+            "usinewgame" => {
+                if let Some(engine) = self.engine.as_mut() {
+                    engine.forget();
                 }
             }
             "setoption" => self.set_option(rest),
@@ -176,13 +165,14 @@ impl Engine {
     }
 
     fn load_model(&mut self) -> bool {
-        if self.nn.is_none() {
-            match NeuralNet::load(&self.model) {
-                Ok(nn) => self.nn = Some(nn),
-                Err(e) => say(&format!("info string cannot load {}: {e}", self.model.display())),
+        if self.engine.is_none() {
+            let loaded = std::fs::read(&self.model).map_err(|e| e.to_string()).and_then(|data| Engine::new(&data));
+            match loaded {
+                Ok(engine) => self.engine = Some(engine),
+                Err(e) => say(&format!("info string error: cannot load {}: {e}", self.model.display())),
             }
         }
-        self.nn.is_some()
+        self.engine.is_some()
     }
 
     /// `name <id> value <x>`; the value may contain spaces.
@@ -194,15 +184,10 @@ impl Engine {
         match name.trim() {
             "EvalFile" => {
                 self.model = PathBuf::from(value);
-                self.nn = None;
-                self.kept = None;
+                self.engine = None;
             }
             "Threads" => self.threads = value.parse().unwrap_or(1).clamp(1, 16),
-            "KeepSearch" => {
-                self.keep_search = value == "true";
-                self.kept = None;
-            }
-            "Playouts" => self.playouts = value.parse().unwrap_or(0).min(MAX_PLAYOUTS),
+            "Nodes" => self.nodes = value.parse().unwrap_or(0).min(MAX_NODES),
             "TemperaturePercent" => self.temperature = value.parse::<u32>().unwrap_or(0).min(200) as f32 / 100.0,
             _ => {}
         }
@@ -227,38 +212,30 @@ impl Engine {
             return;
         }
         let limit = go.think_time(stm == Color::Gote);
-        let mut playouts = if self.playouts > 0 { self.playouts } else { MAX_PLAYOUTS };
-        if let Some(nodes) = go.nodes {
-            playouts = playouts.min(nodes.max(1));
+        let mut nodes = if self.nodes > 0 { self.nodes } else { u64::MAX };
+        if let Some(limit) = go.nodes {
+            nodes = nodes.min(limit.max(1));
         }
         // Nothing would ever end this search: a bare `go` with no option set.
-        let limit = if limit.is_none() && !go.infinite && playouts == MAX_PLAYOUTS {
+        let limit = if limit.is_none() && !go.infinite && nodes == u64::MAX {
             Some(Duration::from_secs(10))
         } else {
             limit
         };
 
         let started = Instant::now();
-        let nn = self.nn.as_ref().expect("model loaded above");
-        let mut searcher = Searcher::new(nn);
-        searcher.stop_on(stop);
-        searcher.set_threads(self.threads);
-        if let Some(kept) = self.kept.take() {
-            searcher.resume(kept, &self.board);
-        }
-        let best = searcher.sample_move(&mut self.board, playouts, self.temperature, limit);
-        let usi = best.and_then(format_usi);
-        if let (Some(mv), Some(text)) = (best, &usi) {
+        let engine = self.engine.as_mut().expect("model loaded above");
+        let effort = Effort { nodes, time: limit, threads: self.threads };
+        let best = engine.think(&self.board, effort, self.temperature, stop);
+        let usi = best.and_then(|b| format_usi(b.mv));
+        if let (Some(best), Some(text)) = (best, &usi) {
             let ms = started.elapsed().as_millis().max(1);
-            let nodes = searcher.playouts_done();
-            let score = searcher.root_child_q(mv).map(|q| format!(" score cp {}", centipawns(q))).unwrap_or_default();
+            let nodes = engine.nodes();
             say(&format!(
-                "info time {ms} nodes {nodes} nps {}{score} pv {text}",
-                u128::from(nodes) * 1000 / ms
+                "info time {ms} nodes {nodes} nps {} score cp {} pv {text}",
+                u128::from(nodes) * 1000 / ms,
+                best.score
             ));
-        }
-        if self.keep_search {
-            self.kept = Some(searcher.keep(&self.board));
         }
         wait_if(go.infinite, stop);
         say(&format!("bestmove {}", usi.as_deref().unwrap_or("resign")));
@@ -272,18 +249,11 @@ fn wait_if(infinite: bool, stop: &AtomicBool) {
     }
 }
 
-/// Search value (-1..1) as a GUI score, on the usual scale where 600 is a
-/// win rate of about 73 %.
-fn centipawns(q: f32) -> i32 {
-    let p = ((q + 1.0) / 2.0).clamp(0.001, 0.999);
-    (600.0 * (p / (1.0 - p)).ln()).round() as i32
-}
-
 /// The repository's model when run from a build in `native/usi_engine`,
-/// else `bonanza.onnx` in the current directory.
+/// else `nnue_kp256.nnue` in the current directory.
 fn default_model() -> PathBuf {
-    let repo = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../models/bonanza.onnx"));
-    repo.canonicalize().unwrap_or_else(|_| PathBuf::from("bonanza.onnx"))
+    let repo = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../models/nnue_kp256.nnue"));
+    repo.canonicalize().unwrap_or_else(|_| PathBuf::from("nnue_kp256.nnue"))
 }
 
 /// `startpos [moves …]` or `sfen <4 fields> [moves …]`. Every move must be
@@ -346,12 +316,5 @@ mod tests {
         let cycle = " 2h3h 8b7b 3h2h 7b8b";
         let b = parse_position(&format!("startpos moves{}", cycle.repeat(3))).unwrap();
         assert!(matches!(detect_sennichite(&b), SennichiteStatus::Draw));
-    }
-
-    #[test]
-    fn score_is_symmetric() {
-        assert_eq!(centipawns(0.0), 0);
-        assert_eq!(centipawns(0.5), -centipawns(-0.5));
-        assert!(centipawns(1.0) < 10_000);
     }
 }

@@ -12,7 +12,7 @@ extends SceneTree
 #   adb push <output> /storage/emulated/0/Android/data/org.seishingakuen.shougibu/files/Documents/
 
 const PLIES := 60
-const PLAYOUTS := 96
+const NODES := 20_000
 
 func _initialize() -> void:
 	if not ClassDB.class_exists("ShogiCore"):
@@ -20,14 +20,14 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var core = ClassDB.instantiate("ShogiCore")
-	var model_path := ProjectSettings.globalize_path("res://models/bonanza.onnx")
-	if not bool(core.load_model(model_path)):
-		push_error("load_model failed: %s" % model_path)
+	const MODEL_PATH := "res://models/nnue_kp256.nnue"
+	if not bool(core.load_model(MODEL_PATH)):
+		push_error("load_model failed: %s" % MODEL_PATH)
 		quit(1)
 		return
 
 	for i in range(PLIES):
-		var mv = core.think_best_move(PLAYOUTS)
+		var mv = core.think(NODES, 0.3, 0, 1)
 		if mv == null:
 			print("no legal move at ply %d — game over" % (i + 1))
 			break

@@ -63,6 +63,29 @@ fn has_own_unpromoted_pawn_on_file(board: &Board, color: Color, file: i8) -> boo
     false
 }
 
+/// Every fully legal move of the side to move.
+pub fn all_legal_moves(board: &mut Board) -> Vec<Move> {
+    let side = board.side_to_move;
+    let mut out = Vec::new();
+    for r in 1..=9i8 {
+        for f in 1..=9i8 {
+            let sq = Square::new(f, r);
+            if let Some(p) = board.piece_at(sq) {
+                if p.color == side {
+                    out.extend(legal_moves_from(board, sq));
+                }
+            }
+        }
+    }
+    let mut kinds: Vec<Kind> = board.hand(side).keys().copied().collect();
+    // HashMap order is random; sort so the move order is reproducible.
+    kinds.sort_by_key(|k| *k as u8);
+    for k in kinds {
+        out.extend(legal_drops(board, k));
+    }
+    out
+}
+
 pub fn legal_drops(board: &mut Board, kind: Kind) -> Vec<Move> {
     let color = board.side_to_move;
     if board.hand(color).get(&kind).copied().unwrap_or(0) == 0 {

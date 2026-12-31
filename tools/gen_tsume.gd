@@ -2,7 +2,7 @@ extends SceneTree
 
 # Build assets/tsume.json: 詰将棋 problems mined from self-play.
 #
-# Plays fast, sloppy games by sampling the policy network (no search),
+# Plays fast, sloppy games with tiny searches at a high temperature,
 # and at every position asks the mate solver (ShogiCore.tsume_solve)
 # whether the side to move has a forced mate in 1, 3 or 5 with exactly
 # one correct first move. Matches are stored attacker-as-先手 (the board
@@ -16,7 +16,7 @@ extends SceneTree
 #   godot --headless -s res://tools/gen_tsume.gd --path .
 
 const OUT_PATH := "res://assets/tsume.json"
-const MODEL_PATH := "res://models/bonanza.onnx"
+const MODEL_PATH := "res://models/nnue_kp256.nnue"
 const TARGETS := {1: 40, 3: 60, 5: 60}
 const MAX_GAMES := 4000
 const MAX_PLIES := 220
@@ -24,18 +24,18 @@ const MAX_PLIES := 220
 # ahead so one game doesn't yield the same mate at 5, 3 and 1.
 const FIRST_PLY := 30
 const SKIP_AFTER_HIT := 8
-# Sample among the policy's top moves; higher temperature = sloppier
-# play = more mating chances.
 # Search effort per position. Small on purpose: it keeps generation
 # fast and biases the set toward clean mates the phone can re-verify
 # instantly.
 const SOLVE_NODES := 4000
-const TOP_K := 6
+# How the games are played; higher temperature = sloppier play = more mating
+# chances.
+const NODES := 2000
 const TEMPERATURE := 1.3
 
 func _initialize() -> void:
 	var core: Object = ClassDB.instantiate("ShogiCore")
-	if not bool(core.load_model(ProjectSettings.globalize_path(MODEL_PATH))):
+	if not bool(core.load_model(MODEL_PATH)):
 		push_error("cannot load %s" % MODEL_PATH)
 		quit(1)
 		return
@@ -58,7 +58,7 @@ func _initialize() -> void:
 						seen[key] = true
 						found[n].append({sfen = sfen, plies = n})
 						skip_until = ply + SKIP_AFTER_HIT
-			var mv: Variant = _sample_move(core)
+			var mv: Variant = core.think(NODES, TEMPERATURE, 0, 1)
 			if mv == null or not bool(core.apply_move(mv)):
 				break
 		if games % 25 == 0:
@@ -78,20 +78,3 @@ func _done(found: Dictionary) -> bool:
 		if found[n].size() < int(TARGETS[n]):
 			return false
 	return true
-
-func _sample_move(core: Object) -> Variant:
-	var top: Array = core.suggest_moves(TOP_K)
-	if top.is_empty():
-		return null
-	var weights: Array[float] = []
-	var total := 0.0
-	for m in top:
-		var w := pow(maxf(float(m.get("score", 0.0)), 1e-6), 1.0 / TEMPERATURE)
-		weights.append(w)
-		total += w
-	var r := randf() * total
-	for i in top.size():
-		r -= weights[i]
-		if r <= 0.0:
-			return top[i]
-	return top[top.size() - 1]

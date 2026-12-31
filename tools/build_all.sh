@@ -16,7 +16,7 @@
 #                    GitHub Releases sideload only — Play Store is out
 #                    of scope — so this flag is rarely used; left in for
 #                    completeness.
-#   --test           run `cargo test` (unit + parity + perft) after Rust build
+#   --test           run `cargo test` (unit + perft) after Rust build
 #   --linux          Linux desktop pipeline: portable x86_64 .so in the
 #                    glibc-2.31 container, Godot export of the
 #                    "Linux x86_64" preset, then the AppImage via
@@ -91,7 +91,7 @@ fi
 
 # --- Tests (optional) ---
 if (( DO_TEST )); then
-    log "Running cargo test (unit + parity + perft)"
+    log "Running cargo test (unit + perft)"
     cargo test --manifest-path native/shogi_core/Cargo.toml
 fi
 

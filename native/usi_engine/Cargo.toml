@@ -12,7 +12,7 @@ name = "seishin_usi"
 path = "src/main.rs"
 
 [dependencies]
-tract-onnx = "0.23"
+dojo_engine = { path = "../dojo_engine" }
 rand = "0.10"
 serde_json = "1"
 libc = "0.2"

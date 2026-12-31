@@ -7,7 +7,11 @@ enum Mode { H_VS_H, H_VS_AI_SENTE, H_VS_AI_GOTE }
 
 var mode: int = Mode.H_VS_AI_GOTE
 var ai_level: int = 4  # 1..8, see LEVEL_PARAMS
-var model_res_path: String = "res://models/bonanza.onnx"
+# The AI's evaluation network, for ShogiCore.load_model.
+const MODEL_PATH := "res://models/nnue_kp256.nnue"
+# Up to 1.2.2 the model had to be copied out of the APK. Nothing reads that
+# 20 MB copy any more.
+const OLD_MODEL_COPY := "user://bonanza.onnx"
 
 const MIN_LEVEL := 1
 const MAX_LEVEL := 8
@@ -15,27 +19,22 @@ const MAX_LEVEL := 8
 # Fallback strength ladder, used only when no character profile is
 # selected (first launch before the picker). Normally the selected
 # CharacterProfile's own dials drive play — see ai_dials() below.
-# Visit count grows geometrically (deeper search = stronger play);
-# temperature decays from loose at Lv1 to greedy at Lv8 so weaker
-# levels make plausible-looking mistakes instead of random ones.
+# Temperature decays from loose at Lv 1 to greedy at Lv 8, so weaker levels
+# make plausible-looking mistakes instead of random ones.
 #
-# Budgets are sized for Bonanza v3 (15×192 residual net, ~17 ms per
-# forward pass on desktop, ~65 ms on a mid-range phone). v3 costs ~3.2×
-# as much per playout as v2, so Lv 4-7 were cut to stay under ~9 s per
-# move there. Slower phones stop at CharacterProfile.time_limit_ms().
-# The floor was raised (Lv1 8→32 playouts, temperature capped at 1.2)
-# because 8 playouts at temperature 2.0 is close to picking a random
-# legal move, which reads as broken rather than beginner-like.
+# `nodes` is provisional for Lv 1-7: they should play as strongly as they did
+# with the Bonanza network, and are still being measured against it. Lv 8 is
+# limited only by CharacterProfile.time_limit_ms().
 const LEVEL_PARAMS := [
 	{},                                              # 0 unused (1-indexed)
-	{playouts = 32,   temperature = 1.2},  # Lv 1
-	{playouts = 48,   temperature = 1.0},  # Lv 2
-	{playouts = 64,   temperature = 0.8},  # Lv 3
-	{playouts = 80,   temperature = 0.6},  # Lv 4
-	{playouts = 96,   temperature = 0.4},  # Lv 5
-	{playouts = 112,  temperature = 0.2},  # Lv 6
-	{playouts = 128,  temperature = 0.1},  # Lv 7
-	{playouts = 4096, temperature = 0.0},  # Lv 8, in practice bounded by time
+	{nodes = 500,           temperature = 1.2},  # Lv 1
+	{nodes = 1_000,         temperature = 1.0},  # Lv 2
+	{nodes = 2_000,         temperature = 0.8},  # Lv 3
+	{nodes = 3_000,         temperature = 0.6},  # Lv 4
+	{nodes = 4_000,         temperature = 0.4},  # Lv 5
+	{nodes = 6_000,         temperature = 0.2},  # Lv 6
+	{nodes = 8_000,         temperature = 0.1},  # Lv 7
+	{nodes = 1_000_000_000, temperature = 0.0},  # Lv 8, in practice bounded by time
 ]
 
 # Display names for each strength tier, shown on the main-title level
@@ -66,19 +65,12 @@ func ai_dials() -> Dictionary:
 	var profile := load_character(selected_character_id)
 	return _apply_think_time(profile.roll_dials() if profile != null else level_params(ai_level))
 
-# The selected character's baseline (no mood roll) — for the teacher
-# hint search, which should be steady rather than moody.
-func ai_base_dials() -> Dictionary:
-	var profile := load_character(selected_character_id)
-	return _apply_think_time(profile.base_dials() if profile != null else level_params(ai_level))
-
 # --- AIの考慮時間 -----------------------------------------------------------
 
 # How long the AI may think, as a factor on every level's time limit. All
-# limits scale together so the levels keep their order. Lv 1-7 stop at
-# their own playouts once the device can finish them (a little more with
-# several search threads); only Lv 8 keeps getting stronger with more time
-# or a faster device.
+# limits scale together so the levels keep their order. Lv 1-7 stop at their
+# own number of nodes; only Lv 8 keeps getting stronger with more time or a
+# faster device.
 const THINK_TIMES := [
 	{name = "はやい", factor = 0.5},
 	{name = "標準", factor = 1.0},
@@ -86,22 +78,24 @@ const THINK_TIMES := [
 	{name = "長考", factor = 3.0},
 ]
 const THINK_TIME_DEFAULT := 1
-# Playouts at which Bonanza v3 clearly beat v2 in the match (28–10).
-const RECOMMENDED_PLAYOUTS := 256
+# Positions per move with which this engine and network beat ぴよ将棋 Lv40 10–0
+# (ShogiDojo, doc/nnue/Search_Techniques.md).
+const RECOMMENDED_NODES := 9_000_000
 
 var think_time: int = THINK_TIME_DEFAULT  # index into THINK_TIMES
-# Result of the 性能を測る benchmark; 0 = not measured. Kept with the app
-# version, because an update may ship a slower or faster model.
-var ms_per_playout: float = 0.0
+# Result of the 性能を測る benchmark, positions searched per second; 0 = not
+# measured. Kept with the app version, because an update may ship a slower or
+# faster engine.
+var nodes_per_sec: float = 0.0
 
 # Search threads the benchmark found fastest; 0 = not measured,
 # then ShogiCore.search_threads() decides from the device's fast cores.
 var search_threads: int = 0
 # The same measurement with one thread, for when deep_reading is off.
-var ms_one_thread: float = 0.0
+var nodes_per_sec_one_thread: float = 0.0
 
 # AI の深読み. Off saves battery: one search thread, so one busy core, and no
-# extra playouts (CharacterProfile.OVERTHINK) or longer thinks (dig_in_moves).
+# longer thinks when in trouble (CharacterProfile.dig_in_moves).
 var deep_reading: bool = true
 
 func set_deep_reading(enabled: bool) -> void:
@@ -114,9 +108,9 @@ func set_deep_reading(enabled: bool) -> void:
 func ai_threads() -> int:
 	return search_threads if deep_reading else 1
 
-# Measured time per playout with those threads; 0 = not measured.
-func playout_ms() -> float:
-	return ms_per_playout if deep_reading else ms_one_thread
+# Measured positions per second with those threads; 0 = not measured.
+func search_speed() -> float:
+	return nodes_per_sec if deep_reading else nodes_per_sec_one_thread
 
 # True once the benchmark has been offered on picking a Lv 8 character
 # (accepting or declining both count).
@@ -128,7 +122,7 @@ var start_benchmark: bool = false
 # Lv 8 is the one level whose strength depends on the device's speed, so picking
 # it offers the benchmark, once, unless it has already been run.
 func should_offer_benchmark(lvl: int) -> bool:
-	return lvl == MAX_LEVEL and ms_per_playout <= 0.0 and not benchmark_offered
+	return lvl == MAX_LEVEL and nodes_per_sec <= 0.0 and not benchmark_offered
 
 func mark_benchmark_offered() -> void:
 	if benchmark_offered:
@@ -146,9 +140,9 @@ func set_think_time(idx: int) -> void:
 	think_time = idx
 	_save_prefs()
 
-func set_benchmark_result(ms: float, threads: int, one_thread_ms: float) -> void:
-	ms_per_playout = ms
-	ms_one_thread = one_thread_ms
+func set_benchmark_result(speed: float, threads: int, one_thread_speed: float) -> void:
+	nodes_per_sec = speed
+	nodes_per_sec_one_thread = one_thread_speed
 	search_threads = threads
 	_save_prefs()
 
@@ -156,15 +150,15 @@ func set_benchmark_result(ms: float, threads: int, one_thread_ms: float) -> void
 static func longest_wait_ms(idx: int) -> int:
 	return int(CharacterProfile.time_limit_ms(MAX_LEVEL) * float(THINK_TIMES[idx]["factor"]))
 
-# Playouts Lv 8 reaches in that time at `ms` per playout.
-static func top_level_playouts(idx: int, ms: float) -> int:
-	return mini(int(LEVEL_PARAMS[MAX_LEVEL]["playouts"]), int(longest_wait_ms(idx) / ms))
+# Positions Lv 8 searches in that time at `speed` per second.
+static func top_level_nodes(idx: int, speed: float) -> int:
+	return mini(int(LEVEL_PARAMS[MAX_LEVEL]["nodes"]), int(longest_wait_ms(idx) / 1000.0 * speed))
 
-# The shortest thinking time in which Lv 8 reaches RECOMMENDED_PLAYOUTS;
+# The shortest thinking time in which Lv 8 reaches RECOMMENDED_NODES;
 # the longest one on a device too slow for that.
-static func recommended_think_time(ms: float) -> int:
+static func recommended_think_time(speed: float) -> int:
 	for i in THINK_TIMES.size():
-		if top_level_playouts(i, ms) >= RECOMMENDED_PLAYOUTS:
+		if top_level_nodes(i, speed) >= RECOMMENDED_NODES:
 			return i
 	return THINK_TIMES.size() - 1
 
@@ -313,6 +307,8 @@ func mark_avatar_prompted() -> void:
 
 func _ready() -> void:
 	_load_prefs()
+	if FileAccess.file_exists(OLD_MODEL_COPY):
+		DirAccess.remove_absolute(OLD_MODEL_COPY)
 
 # Android back gesture is handled per-scene now — each scene that
 # needs it implements `_notification(NOTIFICATION_WM_GO_BACK_REQUEST)`
@@ -402,7 +398,7 @@ func list_characters() -> Array[CharacterProfile]:
 	return _characters_cache
 
 # Pick a character: persist the id and snap ai_level to the character's
-# tier so the MCTS strength matches the avatar the player sees. Bypasses
+# tier so the AI strength matches the avatar the player sees. Bypasses
 # the per-field setters so prefs.cfg is rewritten once, not twice.
 func select_character(profile: CharacterProfile) -> void:
 	if profile == null:
@@ -436,17 +432,17 @@ func _load_prefs() -> void:
 		think_time = THINK_TIME_DEFAULT
 	benchmark_offered = _cfg_bool(cfg, "ai", "benchmark_offered", false)
 	deep_reading = _cfg_bool(cfg, "ai", "deep_reading", true)
-	var ms: Variant = cfg.get_value("ai", "ms_per_playout", 0.0)
-	var one_ms: Variant = cfg.get_value("ai", "ms_one_thread", 0.0)
+	var speed: Variant = cfg.get_value("ai", "nodes_per_sec", 0.0)
+	var one_speed: Variant = cfg.get_value("ai", "nodes_per_sec_one_thread", 0.0)
 	var measured_by: Variant = cfg.get_value("ai", "measured_by", "")
 	var threads: int = _cfg_int(cfg, "ai", "search_threads", 0)
-	ms_per_playout = 0.0
-	ms_one_thread = 0.0
+	nodes_per_sec = 0.0
+	nodes_per_sec_one_thread = 0.0
 	search_threads = 0
-	if threads > 0 and _is_time(ms) and _is_time(one_ms) and measured_by is String \
+	if threads > 0 and _is_speed(speed) and _is_speed(one_speed) and measured_by is String \
 			and measured_by == _app_version():
-		ms_per_playout = ms
-		ms_one_thread = one_ms
+		nodes_per_sec = speed
+		nodes_per_sec_one_thread = one_speed
 		search_threads = threads
 	sound_enabled = _cfg_bool(cfg, "audio", "sound_enabled", true)
 	reduce_motion = _cfg_bool(cfg, "ui", "reduce_motion", false)
@@ -480,7 +476,7 @@ func _cfg_bool(cfg: ConfigFile, section: String, key: String, default: bool) -> 
 	var value: Variant = cfg.get_value(section, key, default)
 	return value if value is bool else default
 
-func _is_time(value: Variant) -> bool:
+func _is_speed(value: Variant) -> bool:
 	return value is float and is_finite(value) and value > 0.0
 
 # A win/loss count read from prefs; anything but a non-negative int is 0.
@@ -498,8 +494,8 @@ func _save_prefs() -> void:
 	cfg.set_value("ai", "think_time", think_time)
 	cfg.set_value("ai", "benchmark_offered", benchmark_offered)
 	cfg.set_value("ai", "deep_reading", deep_reading)
-	cfg.set_value("ai", "ms_per_playout", ms_per_playout)
-	cfg.set_value("ai", "ms_one_thread", ms_one_thread)
+	cfg.set_value("ai", "nodes_per_sec", nodes_per_sec)
+	cfg.set_value("ai", "nodes_per_sec_one_thread", nodes_per_sec_one_thread)
 	cfg.set_value("ai", "search_threads", search_threads)
 	cfg.set_value("ai", "measured_by", _app_version())
 	cfg.set_value("audio", "sound_enabled", sound_enabled)
@@ -627,57 +623,6 @@ func clear_saved_game() -> void:
 	# path (which would fail silently on device).
 	if has_saved_game():
 		DirAccess.remove_absolute(SAVE_PATH)
-
-# Return an absolute OS path to the ONNX model that `tract` can mmap.
-#
-# In the editor, `res://` is the real filesystem and we can globalize
-# directly. In exported builds (Android especially), `res://` lives inside
-# the PCK/APK and cannot be opened by native code — we extract to `user://`
-# on first launch and hand back that path thereafter.
-func model_absolute_path() -> String:
-	var res_path: String = model_res_path
-	if OS.has_feature("editor"):
-		return ProjectSettings.globalize_path(res_path)
-	var user_path: String = "user://%s" % res_path.get_file()
-	if _needs_extract(res_path, user_path):
-		if not _atomic_copy_resource(res_path, user_path):
-			return ""
-	return ProjectSettings.globalize_path(user_path)
-
-# True when the user:// copy is missing or stale. "Stale" is decided
-# by byte length: an app update that ships a different model under the
-# same filename (v2 12 MB → v3 20 MB) must not keep serving the old
-# extracted copy forever. Length is cheap and sufficient — two
-# different trained networks with identical ONNX byte length is not a
-# case worth hashing 20 MB on every launch for.
-func _needs_extract(src_path: String, dst_path: String) -> bool:
-	if not FileAccess.file_exists(dst_path):
-		return true
-	var src: FileAccess = FileAccess.open(src_path, FileAccess.READ)
-	var dst: FileAccess = FileAccess.open(dst_path, FileAccess.READ)
-	if src == null or dst == null:
-		return true
-	return src.get_length() != dst.get_length()
-
-# Atomic-ish copy of a res:// resource to a user:// destination.
-# Writes <dst>.tmp first, then renames. If the process is killed
-# mid-copy (Android can do this freely), the next launch sees no
-# file at the canonical path and re-extracts instead of mmap'ing a
-# partial blob — tract would error on a partial ONNX with no
-# recovery short of clearing app data.
-#
-# Exposed at module scope so tests can drive it directly with
-# arbitrary src/dst paths (model_absolute_path itself short-circuits
-# on `editor` builds and isn't exercisable from a desktop test).
-# Returns true on success.
-func _atomic_copy_resource(src_path: String, dst_path: String) -> bool:
-	var src: FileAccess = FileAccess.open(src_path, FileAccess.READ)
-	if src == null:
-		push_error("atomic_copy: cannot open %s" % src_path)
-		return false
-	var bytes: PackedByteArray = src.get_buffer(src.get_length())
-	src.close()
-	return write_file(dst_path, bytes) == OK
 
 # Writes `bytes` to <path>.tmp, checks they all arrived (a full disk only
 # shows up as a short file), then renames it over `path`. Whatever

@@ -164,7 +164,7 @@ const LINES := [
 	# ─ 角換わり (角道を開けてからの構え) ─────────────────────
 	# Book ends before the bishop trade — the actual 8h2b+ recapture
 	# move depends on which gote piece is on 3b/3a at trade time, and
-	# coding the variation is more error-prone than letting MCTS take
+	# coding the variation is more error-prone than letting the search take
 	# over with a sound development pattern.
 	{
 		plies = ["7g7f","3c3d","2g2f","4a3b","2f2e","3a4b"],
