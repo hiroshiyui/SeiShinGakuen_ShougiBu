@@ -307,8 +307,10 @@ func mark_avatar_prompted() -> void:
 
 func _ready() -> void:
 	_load_prefs()
-	if FileAccess.file_exists(OLD_MODEL_COPY):
-		DirAccess.remove_absolute(OLD_MODEL_COPY)
+	# The .tmp is what an interrupted copy left behind.
+	for path: String in [OLD_MODEL_COPY, OLD_MODEL_COPY + ".tmp"]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
 
 # Android back gesture is handled per-scene now — each scene that
 # needs it implements `_notification(NOTIFICATION_WM_GO_BACK_REQUEST)`

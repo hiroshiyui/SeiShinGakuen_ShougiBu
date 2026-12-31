@@ -96,6 +96,8 @@ var _mood_win_rate: float = -1.0
 var _dig_in_left: int = 0
 var _digging_in: bool = false  # for the move being thought about
 var _think_started_ms: int = 0
+# The app went to the background: a search still running gives its memory back.
+var _in_background: bool = false
 # How long the opponent's flinch at a strong player move (check, or
 # losing a 飛 / 角) stays up before the thinking face takes over.
 const EXPR_REACTION_SEC := 0.9
@@ -309,7 +311,7 @@ func _ready() -> void:
 	if not _resumed:
 		_greet()
 	if Settings.mode != Settings.Mode.H_VS_H and not _ai_enabled and not _lan:
-		_show_ai_load_error.call_deferred()
+		_show_ai_error.call_deferred()
 	if _lan:
 		NetSession.resume_messages()
 	_add_debug_link()
@@ -459,10 +461,10 @@ func _load_ai_if_needed() -> void:
 	_set_opponent_portrait(_character)
 	_opponent_strip.visible = true
 
-func _show_ai_load_error() -> void:
+func _show_ai_error() -> void:
 	var dialog := AcceptDialog.new()
 	dialog.title = "AI エラー"
-	dialog.dialog_text = "AI の読み込みに失敗しました。\n人対人で続行します。"
+	dialog.dialog_text = "AI を使えないため、\n人対人で続行します。"
 	add_child(dialog)
 	ModalBlur.attach(dialog)
 	dialog.popup_centered()
@@ -872,6 +874,8 @@ func _run_ai_think(params: Dictionary) -> Variant:
 	if OS.is_debug_build():
 		print("[ai] %d positions in %d ms, %d threads" % [
 			_core.last_search_nodes(), Time.get_ticks_msec() - started, threads])
+	if _in_background:
+		_core.free_search_memory()
 	return mv
 
 func _process(_delta: float) -> void:
@@ -900,12 +904,15 @@ func _process(_delta: float) -> void:
 			_thinking_label.visible = false
 			# Null usually means the AI side has no legal move. Surface
 			# that as a game end so the UI doesn't freeze waiting for a
-			# move that will never come. Fall back to a warning if the
-			# core disagrees (e.g. model failed to load).
+			# move that will never come. If there is one, the AI can't
+			# read the position: a damaged save, say without a king.
 			if not bool(_core.has_any_legal_move()):
 				_check_end_state()
 			else:
 				push_warning("AI returned no move")
+				_ai_enabled = false
+				_teacher_row.visible = false
+				_show_ai_error()
 			_refresh_all()
 			return
 		# Natural pause — avoid the AI snapping a move instantly after a
@@ -1596,10 +1603,15 @@ func _unhandled_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_handle_back()
-	elif what == NOTIFICATION_APPLICATION_PAUSED and _core != null and not _is_searching():
+	elif what == NOTIFICATION_APPLICATION_PAUSED:
 		# In the background Android ends big apps first. A search learns this
-		# again within seconds.
-		_core.free_search_memory()
+		# again within seconds. One that is running does this when it ends
+		# (_run_ai_think): _process, which would join it, stands still now.
+		_in_background = true
+		if _core != null and not _is_searching():
+			_core.free_search_memory()
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		_in_background = false
 
 func _handle_back() -> void:
 	var f: int = Engine.get_process_frames()
@@ -1826,7 +1838,10 @@ const TEACHER_NODES := 1_000_000
 const TEACHER_LIMIT_MS := 5000
 
 func _run_teacher_think(threads: int) -> Variant:
-	return _core.suggest_moves(3, TEACHER_NODES, TEACHER_LIMIT_MS, threads)
+	var moves: Array = _core.suggest_moves(3, TEACHER_NODES, TEACHER_LIMIT_MS, threads)
+	if _in_background:
+		_core.free_search_memory()
+	return moves
 
 func _finish_teacher_think() -> void:
 	var result: Variant = _teacher_thread.wait_to_finish()
