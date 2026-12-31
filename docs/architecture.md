@@ -410,6 +410,8 @@ Test with `scripts/tests/net_tests.gd` (two sessions over loopback) and
   `Settings.LEVEL_PARAMS`. An optional `moods` array of
   `{weight, nodes, temperature}` is rolled per AI move so a weak
   character can occasionally play a sharp move — see ADR-0011.
+  `book_temperature` lets a character who always plays the best move (Lv 8)
+  still vary her opening-book moves.
   A mid-range phone (Nokia G50) searches about 590,000 positions a
   second, so Lv 1–7 answer almost at once and only Lv 8 is limited by
   time. How `nodes` is matched to each level's strength is in

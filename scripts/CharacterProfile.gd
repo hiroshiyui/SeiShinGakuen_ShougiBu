@@ -30,6 +30,11 @@ extends Resource
 @export_range(1, 1000000000) var nodes: int = 1000
 @export_range(0.0, 2.0, 0.05) var temperature: float = 0.0
 
+# How freely to choose among the opening book's moves, when that is more than
+# the temperature allows. For a character who otherwise always plays the best
+# move, so that her games don't all start the same way.
+@export_range(0.0, 2.0, 0.05) var book_temperature: float = 0.0
+
 # Optional per-move "moods". Each entry is
 #   {weight: float, nodes: int, temperature: float}
 # and one is rolled at random (weighted) every AI move, so a weak

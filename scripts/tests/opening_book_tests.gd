@@ -8,6 +8,7 @@ extends SceneTree
 #  - weights are positive integers
 #  - candidates within an entry have unique USIs
 #  - no candidate throws away a piece, judged by the AI
+#  - Lv 8 varies her openings
 #
 # Run:
 #   ~/.local/bin/Godot_v4.6.2-stable_linux.x86_64 --headless \
@@ -35,6 +36,7 @@ func _initialize() -> void:
 	_run("weights are positive integers", _test_weights.bind(book))
 	_run("candidates within each entry have unique USIs", _test_unique.bind(book))
 	_run("no candidate is a blunder", _test_no_blunders.bind(book))
+	_run("加藤先生 varies her first move", _test_top_level_varies.bind(book))
 	if _fails > 0:
 		push_error("FAILED %d test(s)" % _fails)
 		quit(1)
@@ -128,6 +130,16 @@ func _test_no_blunders(book: Dictionary) -> String:
 			if best - after > MAX_LOSS:
 				return "%s at %s: win rate %.2f instead of %.2f" % [cand.usi, key, after, best]
 	return ""
+
+func _test_top_level_varies(_book: Dictionary) -> String:
+	var profile: CharacterProfile = load("res://assets/characters/teachers/katou-sensei.tres")
+	var c: Object = ClassDB.instantiate("ShogiCore")
+	c.reset_starting()
+	c.load_opening_book_json(FileAccess.get_file_as_string(BOOK_PATH))
+	var seen := {}
+	for i in 200:
+		seen[str(c.opening_book_pick(maxf(profile.temperature, profile.book_temperature)))] = true
+	return "" if seen.size() >= 2 else "always the same first move"
 
 func _test_weights(book: Dictionary) -> String:
 	for key in book.keys():

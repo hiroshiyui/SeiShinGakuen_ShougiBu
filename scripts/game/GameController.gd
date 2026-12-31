@@ -797,11 +797,13 @@ func _maybe_start_ai_turn() -> void:
 	# Rolled fresh each move so a character's "mood" can vary turn to
 	# turn (see CharacterProfile.moods).
 	var params: Dictionary = Settings.ai_dials()
-	var temperature: float = float(params["temperature"])
+	var book_temperature: float = float(params["temperature"])
+	if _character != null:
+		book_temperature = maxf(book_temperature, _character.book_temperature)
 	# Try the opening book first: it gives the AI varied openings, where a
 	# search would keep playing the same line. `null` = position not in
 	# book → search.
-	var book_move: Variant = _core.opening_book_pick(temperature)
+	var book_move: Variant = _core.opening_book_pick(book_temperature)
 	if book_move != null:
 		_thinking = true  # so _refresh_all disables player input
 		_thinking_label.visible = true
