@@ -21,7 +21,7 @@ The release infrastructure is real and tested — confirm anything that looks am
 - **Signing — debug.** Godot's own debug keystore (`CN=Godot, OU=Godot Engine, O=Stichting Godot, C=NL`), configured globally. Because it's a **different cert** from release, a device that has a debug build can't `adb install -r` a release build (and vice versa) — see the smoke-install step.
 - **Tags.** Annotated, no `v` prefix (e.g. `1.0.7`); each tag points at its `chore(release):` commit.
 - **Release docs** (all updated in the release commit — see "Release Docs" below): `CHANGELOG.md`, `docs/release-notes/<X.Y.Z>.md`, and the fastlane changelog in **both** locales: `fastlane/metadata/android/{ja,en-US}/changelogs/<versionCode>.txt`.
-- **Tests.** Rust unit + parity + perft in `native/shogi_core/src/`; GDScript headless suites in `scripts/tests/`. All six must pass — see "Test Gate".
+- **Tests.** Rust unit + perft in `native/shogi_core/src/`; GDScript headless suites in `scripts/tests/`. All six must pass — see "Test Gate".
 
 `package/unique_name="org.seishingakuen.shougibu"` — Android package id. Effectively immutable: changing it makes Android treat any new install as an unrelated app, breaks updates for sideloaders, and orphans every saved game in `user://`. Don't change it.
 
@@ -50,10 +50,10 @@ Confirm at each step that's user-visible.
    ```bash
    A=build/seishingakuen-release-v<X.Y.Z>.apk
    ~/Android/Sdk/build-tools/36.0.0/apksigner verify --print-certs $A | grep -E 'Signer #1 certificate (DN|SHA-256)'
-   unzip -l $A | grep -E 'libshogi_core|bonanza'
+   unzip -l $A | grep -E 'libshogi_core|nnue'
    ~/Android/Sdk/build-tools/36.0.0/aapt2 dump badging $A | head -1   # versionCode / versionName
    ```
-   Cert must be `CN=Hiroshi Y.` with the SHA-256 above — `CN=Godot` means signing fell back to debug: **stop**. Both `lib/arm64-v8a/libshogi_core.so` and `assets/models/bonanza.onnx` must be present.
+   Cert must be `CN=Hiroshi Y.` with the SHA-256 above — `CN=Godot` means signing fell back to debug: **stop**. Both `lib/arm64-v8a/libshogi_core.so` and `assets/models/nnue_kp256.nnue` must be present.
 
    **Linux artefacts:**
    ```bash
@@ -69,7 +69,6 @@ Confirm at each step that's user-visible.
 9. **Smoke-install** if `adb devices` shows a device:
    - `adb install -r $A`. If it fails with a signature mismatch (the device has a debug build), uninstall and reinstall without asking (per user preference) — but **tell the user plainly that this wiped the on-device saved game and settings**. Check the actual `adb install` output; don't infer success from a fallback branch.
    - Wake the screen first if needed (`adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard`) — a black screencap usually means the display is dozing, not a crash.
-   - First launch after a fresh install sits on the Godot boot splash ~10 s while the model is extracted to `user://`.
    - Confirm the menu badge shows `v<X.Y.Z>`, start a game vs AI, play a move (e.g. 7六歩), and confirm the AI replies — proves the native lib and model work in the signed bundle.
 10. **Release commit + tag** (see "Git Conventions"). Commit exactly: `export_presets.cfg`, `project.godot`, `CHANGELOG.md`, `docs/release-notes/<X.Y.Z>.md`, `fastlane/metadata/android/ja/changelogs/<code>.txt`, `fastlane/metadata/android/en-US/changelogs/<code>.txt`.
 11. **Push** only after explicit confirmation: `git push origin main && git push origin <X.Y.Z>`.
@@ -125,12 +124,12 @@ Gather material with `git log --oneline <prev-tag>..HEAD`. User-facing prose is 
 
 ## Test Gate
 
-Before any version bump, all six must pass — Rust first, because parity failures invalidate everything downstream:
+Before any version bump, all six must pass — Rust first, because a rules or engine failure invalidates everything downstream:
 
 ```bash
 G=~/.local/bin/Godot_v4.7.2-stable_linux.x86_64
 
-# 1. Rust: unit + parity (encoder ↔ ShogiDojo) + perft
+# 1. Rust: unit + perft
 cargo test --manifest-path native/shogi_core/Cargo.toml --release
 
 # 2–6. GDScript suites

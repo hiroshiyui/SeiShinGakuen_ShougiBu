@@ -58,9 +58,9 @@ When writing or editing docs, double-check these from the source rather than cop
 - **Version**: read [`export_presets.cfg`](../../export_presets.cfg) `version/name` and `version/code` — single source of truth.
 - **Engine**: Godot 4.7.2 (Mobile renderer, Vulkan backend on Android), `~/.local/bin/Godot_v4.7.2-stable_linux.x86_64`.
 - **Native layer**: Rust GDExtension at [`native/shogi_core/`](../../native/shogi_core/), shipped as a cdylib loaded via [`addons/shogi_core.gdextension`](../../addons/shogi_core.gdextension). The same crate builds the host-linked desktop dev `.so` (`x86_64-unknown-linux-gnu`), Android (`aarch64-linux-android`), and the portable x86_64 `.so` for the Linux AppImage (built in a glibc-2.31 container, ADR-0013).
-- **Inference**: Bonanza-method policy + value network (supervised learning from game records), the project's preferred paradigm and model; don't call it "AlphaZero-style". ~20 MB ONNX (Bonanza v3, 15 blocks × 192 filters) at [`models/bonanza.onnx`](../../models/bonanza.onnx). Runs via the `tract` crate in Rust; on Android the model is extracted from the APK to `user://` on first launch.
-- **Encoder invariant**: 45-plane position + 139-plane move index, byte-parity-tested against ShogiDojo's Python implementation via `tools/gen_fixtures.py` → `native/shogi_core/src/parity_tests.rs`. Don't describe the encoder casually — the project's defense against silent AI breakage is "the bytes are identical."
-- **Search**: single-threaded PUCT MCTS (no virtual loss, no transposition table) with Dirichlet noise at the root. Temperature-sampled — each character's `.tres` profile (`playouts`, `temperature`, optional weighted per-move `moods`, ADR-0011) drives the playouts/τ pair; `Settings.LEVEL_PARAMS` is only a fallback.
+- **AI engine**: ShogiDojo's `dojo_engine` (Rust, no dependencies), copied to `native/dojo_engine/`, with a K-P type NNUE network of 0.9 MB at [`models/nnue_kp256.nnue`](../../models/nnue_kp256.nnue). Credit YaneuraOu and Stockfish for the search, and nodchip's 水匠5-scored positions for the training data. ADR-0015.
+- **Copied code**: `native/dojo_engine/` and the network are never edited here, only synced with `tools/sync_dojo_engine.sh`.
+- **Search**: alpha-beta, up to 2 threads on the fast cores. Each character's `.tres` profile (`nodes`, `temperature`, optional weighted per-move `moods`, ADR-0011) sets the strength; `Settings.LEVEL_PARAMS` is only a fallback.
 - **通信対戦 (LAN play)**: human vs. human between two devices on the same LAN, no server (ROADMAP Phase 8, ADR-0012). Discovery by UDP broadcast + mDNS, one TCP connection; every received move is checked by `ShogiCore.is_legal_move`. Permissions: `INTERNET` and `CHANGE_WIFI_MULTICAST_STATE`, used for nothing else — keep the privacy policy and store descriptions saying so.
 - **Rules**: full board + hand handling, check, 二歩, 打ち歩詰め, 千日手 (incl. perpetual-check variant), 入玉 detection. SFEN parse + serialize.
 - **Linux AppImage**: from 1.1.1 an x86_64 AppImage (+ `.sha256`, unsigned) ships on GitHub Releases, and since 1.2.0 on itch.io too (ROADMAP Phase 9, ADR-0013); F-Droid stays Android-only. On Linux, user data lives in `~/.local/share/godot/app_userdata/清正学園将棋部/`, KIFs in the XDG Documents folder (`~/Documents`, `~/ドキュメント` on a Japanese desktop).
@@ -79,8 +79,8 @@ The existing README covers: tagline → screenshots → features → tech stack 
 
 - Preserve that structure.
 - Update the "Features" section in lockstep with code changes — it's currently the project's most authoritative description of behaviour for a casual reader.
-- The "Tech Stack" section names Godot 4.7.2 + Rust GDExtension + tract + bonanza.onnx. Keep the version numbers accurate.
-- Avoid over-promising AI strength. Lv 8 (bounded by thinking time, ~150 playouts on a mid-range phone) is strong for casual players but won't beat a kyu-ranked human — describe it honestly.
+- The "Tech Stack" section names Godot 4.7.2 + Rust GDExtension + dojo_engine + nnue_kp256.nnue. Keep the version numbers accurate.
+- Describe AI strength honestly. Lv 1–7 are meant to be as strong as with the old AI (provisional, see ADR-0015); Lv 8 is limited only by thinking time and is far stronger.
 
 ### ROADMAP.md
 
@@ -90,7 +90,7 @@ Phased plan. Each completed phase has a "shipped differently" subsection capturi
 
 1. Mark the heading ✅ once every item is checked.
 2. Write one paragraph on what shipped. For a large phase, use a few themed bullets instead (e.g. Phase 7: look & feel, game flow, characters, game records).
-3. Keep the "shipped differently" divergences that are **still true**, especially ones a future reader would otherwise get wrong (e.g. `tract` not `ort`, mailbox not bitboards). Fold each into one line.
+3. Keep the "shipped differently" divergences that are **still true**, especially ones a future reader would otherwise get wrong (e.g. mailbox not bitboards). Fold each into one line.
 4. Drop notes that later work made obsolete (e.g. "not implemented yet" for a feature that later landed), interim numbers (old APK sizes), and planned API shapes that never shipped. Before dropping a note, check the code to confirm it is really stale.
 5. Keep cross-references (ADR numbers, `docs/android-gotchas.md`, `docs/architecture.md`, test scripts) so the detail stays findable. If a gotcha or rationale would be lost, move it into the right doc first.
 6. Leave in-progress and proposed phases, and the sections after the Phase Plan, untouched.
@@ -100,14 +100,14 @@ Don't rewrite history in any other way. Divergences are recorded as notes, and c
 
 ### CLAUDE.md
 
-Project context for Claude Code itself. Keep it short and load-bearing: project layout, tech stack, what files are byte-parity-sensitive (encoder fixtures), what Godot path to use, where Android gotchas are documented. The current file is well-tuned — minor edits, not rewrites.
+Project context for Claude Code itself. Keep it short and load-bearing: project layout, tech stack, what is copied from ShogiDojo, what Godot path to use, where Android gotchas are documented. The current file is well-tuned — minor edits, not rewrites.
 
 ### docs/architecture.md
 
 The walkthrough of the GDScript ↔ Rust split. Key sections to keep faithful:
 
-- The FFI surface is in [`native/shogi_core/src/lib.rs`](../../native/shogi_core/src/lib.rs) — everything else (board, encoder, MCTS, NN, rules) is internal.
-- GDScript owns scenes, input, turn orchestration, the MCTS Thread; Rust owns rules, encoding, MCTS, ONNX inference.
+- The FFI surface is in [`native/shogi_core/src/lib.rs`](../../native/shogi_core/src/lib.rs) — everything else (board, rules, engine) is internal.
+- GDScript owns scenes, input, turn orchestration, the search Thread; Rust owns rules and the AI.
 - The same crate is built for Linux desktop (host-linked for dev, glibc-2.31 portable for the AppImage) and for Android (`aarch64-linux-android`) via `cargo-ndk`.
 
 ### docs/adr/

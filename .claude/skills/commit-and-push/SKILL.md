@@ -69,7 +69,7 @@ Subjects often contain Japanese terms when the change is about a game-side featu
 
 3. **Asset-pair invariant.** When committing image / sound / font assets, the `.import` sidecar Godot generates **must** land in the same commit as the binary it describes. Splitting them produces a broken checkout where Godot can't load the resource.
 
-4. **Encoder byte-parity invariant.** Touching `native/shogi_core/src/encode.rs` or `move_index.rs` requires regenerating fixtures (`tools/gen_fixtures.py`) and re-running `cargo test --manifest-path native/shogi_core/Cargo.toml` *before* committing — the parity tests against ShogiDojo are the project's defense against silently-broken AI inference. Don't bypass them.
+4. **The engine is a copy.** Never commit hand edits to `native/dojo_engine/` or `models/nnue_kp256.nnue`; change ShogiDojo and run `tools/sync_dojo_engine.sh`. Run `cargo test --manifest-path native/shogi_core/Cargo.toml` before committing.
 
 5. **Compose the message** — pick the right `type(scope)` prefix, write a concise imperative subject. Add a body for non-trivial changes; keep the *why* in front of the *what*.
 
