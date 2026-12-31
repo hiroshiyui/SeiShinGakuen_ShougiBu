@@ -1,56 +1,46 @@
-# AI model
+# AI network
 
-`bonanza.onnx` — the policy + value network the in-game AI and the
-kifu analyser run on. It is a data asset, not executable code: the
-Rust GDExtension (`native/shogi_core`, via tract) loads it at runtime.
+`nnue_kp256.nnue` — the evaluation network of the in-game AI, the hints
+and the kifu analysis. It is a data asset, not executable code: the engine
+in `native/dojo_engine` reads it at runtime.
 
 | | |
 |---|---|
-| Architecture | Residual policy + value net, 15 blocks × 192 filters ("Bonanza v3"); same network shape as ShogiDojo's AlphaZero paradigm |
-| Input / output | 45-plane position encoding → 139-plane move policy + scalar value |
-| Format | ONNX, ~20 MB, exported from PyTorch; weights stored in half precision (float16) and cast back to float32 on load, so inputs and outputs stay float32 |
-| Training | Bonanza-method supervised learning (policy cross-entropy against the move played, value MSE against the game result); no self-play |
-| Training code | [ShogiDojo](https://github.com/hiroshiyui/ShogiDojo) (`train_bonanza.py`, GPL-3.0-or-later), by the same author |
-| Training data | Floodgate game records (shogi-server "wdoor" CSA archives, `wdoor2011` – `wdoor2026`), published by the [shogi-server project](https://github.com/shogi-server/shogi-server) — release [2026-04-10](https://github.com/shogi-server/shogi-server/releases/tag/2026-04-10) |
+| Architecture | NNUE, K-P type, 256 units: it sees each king and each piece, not king-piece pairs |
+| Output | A score for the side to move, in centipawns |
+| Size | 0.9 MB |
+| Training | Supervised, on positions scored by another engine; no self-play |
+| Training code | [ShogiDojo](https://github.com/hiroshiyui/ShogiDojo) (`train_nnue.py`, GPL-3.0-or-later), by the same author |
+| Training data | [nodchip/shogi_suisho5_depth9](https://huggingface.co/datasets/nodchip/shogi_suisho5_depth9) (MIT), scored by 水匠5 (たややん) |
 
-The encoder on the Rust side is byte-parity-tested against ShogiDojo's
-Python encoder (`tools/gen_fixtures.py` → `tools/fixtures/fixtures.bin`),
-so the two must be kept in lock-step — see `CLAUDE.md`.
+## Why K-P
 
-## Why Bonanza
+ShogiDojo also has a HalfKP network that is about 84 Elo stronger, but it
+is 64 MB. K-P keeps the download small and is already far stronger than the
+Bonanza network the app used up to 1.2.2. See
+[ADR-0015](../docs/adr/0015-dojo-engine-nnue.md).
 
-Bonanza is this project's preferred paradigm and model, as it is in
-ShogiDojo. ShogiDojo also has an AlphaZero (self-play) paradigm that
-shares the network shape and I/O contract, but the shipped weights do
-not come from it. What the app does take from AlphaZero is the move
-encoding and the PUCT MCTS search, not the training method.
+## Updating it
+
+Never edit the network or `native/dojo_engine` here. Change them in
+ShogiDojo, commit there, then run `./tools/sync_dojo_engine.sh`. It copies
+both and writes the ShogiDojo commit to `native/dojo_engine/UPSTREAM`.
+Afterwards check the strength of the levels
+([`docs/usi-engine.md`](../docs/usi-engine.md)).
 
 ## License
 
-The model weights are distributed under the same terms as the rest of
-this repository, **GPL-3.0-or-later** (see [`LICENSE`](../LICENSE)).
-They were trained by the project author with ShogiDojo, which is itself
-GPL-3.0-or-later; no third-party model weights are included.
-
-## Training-data attribution
-
-The weights were derived from game records played on **Floodgate**, the
-computer-Shogi server run by the shogi-server project at the University
-of Tokyo (`wdoor.c.u-tokyo.ac.jp`). The records are the output of
-engines (and some humans) that connected to the server; the shogi-server
-release page states no separate licence for the archives, so treat them
-as provided for research use and credit the project when publishing
-results. Full attribution, including which archives and release were
-used, is in ShogiDojo's
-[`NOTICE.md`](https://github.com/hiroshiyui/ShogiDojo/blob/main/NOTICE.md).
-The raw records are not part of this repository.
+**GPL-3.0-or-later**, like the rest of this repository (see
+[`LICENSE`](../LICENSE)). It was trained by the project author with
+ShogiDojo; no third-party weights are included. Full attributions, also
+for the search that follows YaneuraOu and Stockfish, are in
+[`native/dojo_engine/NOTICE.md`](../native/dojo_engine/NOTICE.md).
 
 ## Packaging notes
 
-- Godot's `all_resources` export filter skips `.onnx`, so
-  `export_presets.cfg` adds `include_filter="*.onnx"`.
-- On Android the file is extracted from the APK to `user://` on first
-  launch (`Settings.model_absolute_path()`) because tract cannot read
-  from inside the PCK.
-- Re-training happens in ShogiDojo; copy the exported `.onnx` here and
-  regenerate the parity fixtures if the encoding changed.
+- Godot's `all_resources` export filter skips `.nnue`, so
+  `export_presets.cfg` names the file in `include_filter`.
+- The app reads it straight from `res://` through Godot's `FileAccess`;
+  nothing is extracted.
+- The name must not end in `.bin`: F-Droid's source scanner rejects such
+  files as unknown binaries.
