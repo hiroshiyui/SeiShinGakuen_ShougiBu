@@ -1,0 +1,2 @@
+• Fixed: the kifu review list now scrolls when you swipe anywhere on it, not only with the scrollbar.
+• The same fix for the in-game kifu list, the avatar picker and the credits.

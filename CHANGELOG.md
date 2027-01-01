@@ -8,6 +8,16 @@ All notable changes to this project. Format follows
 
 ## [Unreleased]
 
+## [1.3.2] — 2027-01-01
+
+### Fixed
+- 棋譜検討の一覧が、スクロールバーでしか動かなかった問題を修正。
+  一覧のどこをスワイプしてもスクロールする。対局中の棋譜の一覧、
+  アバターの選択、クレジットの画面も同じように直した。
+
+[Full release notes](./docs/release-notes/1.3.2.md) ·
+[GitHub Release](https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases/tag/1.3.2)
+
 ## [1.3.1] — 2027-01-01
 
 ### Added
@@ -732,7 +742,8 @@ First public release.
 [Full release notes](./docs/release-notes/0.1.1.md) ·
 [GitHub Release](https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases/tag/0.1.1)
 
-[Unreleased]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.3.1...HEAD
+[Unreleased]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.3.2...HEAD
+[1.3.2]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.3.1...1.3.2
 [1.3.1]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.3.0...1.3.1
 [1.3.0]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.2...1.3.0
 [1.2.2]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.1...1.2.2
