@@ -167,6 +167,13 @@ node (instant when アニメーションを減らす is on). The 対局終了 di
 repeats the victory / defeat portrait at 220 px, because the modal
 blur hides the avatar strip behind it.
 
+While the AI thinks, `ThinkingGlow` draws a gold border around the
+portrait that swells and fades like a slow tide, and ripples that spread
+from it (`assets/shaders/thinking_glow.gdshader`). It lies behind the
+whole layout, so the ripples pass under the 持ち駒 row and the board. It follows the visibility of
+the 思考中 label, so it covers the whole turn including the pause before
+the move. With アニメーションを減らす on it is a still border.
+
 Each `CharacterProfile.lines` holds short spoken lines per moment:
 `start`, `check` (the character gives check), `lose_piece` (loses a
 飛 / 角), `win` and `lose`. The first three show in a comic balloon above the portrait, over the 持ち駒 row, for

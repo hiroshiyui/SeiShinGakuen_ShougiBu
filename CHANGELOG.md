@@ -8,6 +8,11 @@ All notable changes to this project. Format follows
 
 ## [Unreleased]
 
+### Added
+- AI が考えているあいだ、相手のアバターの枠が、潮の満ち引きのように
+  ゆっくり明るくなったり暗くなったりし、まわりに波紋が広がる。
+  「アニメーションを減らす」がオンのときは、動かない枠になる。
+
 ### Changed
 - アプリをさらに小さくした（APK は約 53 MB から約 43 MB に、Linux 版は
   約 48 MB から約 38 MB に）。見た目は変わらない。

@@ -459,6 +459,7 @@ func _load_ai_if_needed() -> void:
 	_opponent_label.text = (_character.display_name if _character != null
 		else Settings.level_name(Settings.ai_level))
 	_set_opponent_portrait(_character)
+	_setup_thinking_glow()
 	_opponent_strip.visible = true
 
 func _show_ai_error() -> void:
@@ -505,6 +506,17 @@ func _set_opponent_portrait(profile: CharacterProfile) -> void:
 	# push (0, 0) into the shader and discard every fragment until
 	# the first `resized` signal lands. Deferring lets layout settle.
 	_sync_portrait_shader_size.call_deferred()
+
+# The border follows the 思考中 label, which is up for the whole AI turn,
+# including the pause before the move.
+func _setup_thinking_glow() -> void:
+	var glow := ThinkingGlow.new()
+	glow.name = "ThinkingGlow"
+	glow.target = _opponent_portrait_frame
+	add_child(glow)
+	move_child(glow, _layout.get_index())
+	_thinking_label.visibility_changed.connect(
+		func() -> void: glow.set_active(_thinking_label.visible))
 
 # Portrait for `expr` (neutral / thinking / happy / worried / victory /
 # defeat), cached per game. Characters without that variant fall back
