@@ -8,6 +8,10 @@ All notable changes to this project. Format follows
 
 ## [Unreleased]
 
+### Changed
+- アプリをさらに小さくした（APK は約 53 MB から約 43 MB に、Linux 版は
+  約 48 MB から約 38 MB に）。見た目は変わらない。
+
 ## [1.3.0] — 2027-01-01
 
 ### Changed
