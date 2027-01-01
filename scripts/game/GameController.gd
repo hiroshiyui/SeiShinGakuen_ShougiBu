@@ -121,8 +121,11 @@ const COMMENT_MAX_CANDIDATES := 3
 const COMMENT_MIN_JUMP := 0.08
 var _ai_evals: Dictionary = {}
 var _gameover_comment: Label = null
-# 加藤先生's portrait with the comment below it.
+# 加藤先生's portrait with the comment below it. She looks thoughtful, with
+# the thinking effect around her, until the comment is ready.
 var _gameover_comment_box: VBoxContainer = null
+var _comment_face: RoundedPortrait = null
+var _comment_glow: ThinkingGlow = null
 var _comment_since_msec: int = 0
 var _gameover_review_btn: Button = null
 var _gameover_kif_path: String = ""
@@ -136,8 +139,8 @@ var _thinking: bool = false
 var _teacher_thinking: bool = false
 # 加藤先生's thinking face, over her button while she looks for hints.
 const _TEACHER_THINKING := "先生が考え中…"
-const _TEACHER_FACE := "res://assets/characters/teachers/katou-sensei/thinking.webp"
-# Her head in that picture, and how large it is shown.
+const _TEACHER_PICTURE := "res://assets/characters/teachers/katou-sensei/%s.webp"
+# Her head in those pictures, and how large it is shown.
 const _TEACHER_FACE_REGION := Rect2i(80, 35, 720, 720)
 const _TEACHER_FACE_SIZE := 64.0
 var _teacher_face: RoundedPortrait = null
@@ -264,11 +267,22 @@ func _ready() -> void:
 	_gameover_comment_box = VBoxContainer.new()
 	_gameover_comment_box.add_theme_constant_override("separation", 8)
 	_gameover_comment_box.visible = false
-	var teacher_portrait := RoundedPortrait.new()
-	teacher_portrait.texture = _teacher_btn.icon
-	teacher_portrait.custom_minimum_size = Vector2(96, 96)
-	teacher_portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_gameover_comment_box.add_child(teacher_portrait)
+	_comment_face = RoundedPortrait.new()
+	_comment_face.custom_minimum_size = Vector2(96, 96)
+	_comment_face.radius = 48.0
+	_comment_face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	# Room for the ripples, so they stay clear of the text.
+	var face_room := MarginContainer.new()
+	face_room.add_theme_constant_override("margin_top", 16)
+	face_room.add_theme_constant_override("margin_bottom", 16)
+	face_room.add_child(_comment_face)
+	_gameover_comment_box.add_child(face_room)
+	_comment_glow = ThinkingGlow.new()
+	_comment_glow.target = _comment_face
+	_comment_glow.radius = _comment_face.radius
+	_comment_glow.margin = 32.0
+	_comment_glow.show_behind_parent = true
+	_comment_face.add_child(_comment_glow)
 	_gameover_comment = Label.new()
 	_gameover_comment.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gameover_comment.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1376,6 +1390,7 @@ func _start_gameover_comment() -> void:
 		return
 	var candidates := _comment_candidates()
 	_gameover_comment_box.visible = true
+	_set_comment_thinking(not candidates.is_empty())
 	if candidates.is_empty():
 		_gameover_comment.text = "加藤先生「大きな悪手のない、良い将棋でした。」"
 		return
@@ -1388,6 +1403,10 @@ func _start_gameover_comment() -> void:
 	_core.free_search_memory()
 	_comment_thread.start(_run_gameover_comment.bind(
 		_core.move_log_packed(), candidates, _comment_stop))
+
+func _set_comment_thinking(thinking: bool) -> void:
+	_comment_face.texture = _teacher_picture("thinking" if thinking else "neutral")
+	_comment_glow.set_active(thinking)
 
 const _COMMENT_THINKING := "加藤先生が検討中..."
 const _COMMENT_DOT_MSEC := 400
@@ -1418,6 +1437,7 @@ func _run_gameover_comment(packed: PackedInt32Array, candidates: Array[int],
 func _finish_gameover_comment() -> void:
 	var worst: Dictionary = _comment_thread.wait_to_finish()
 	_comment_thread = null
+	_set_comment_thinking(false)
 	_gameover_comment.visible_characters = -1
 	if not _game_over:
 		return
@@ -1441,6 +1461,7 @@ func _stop_gameover_comment() -> void:
 		_comment_stop.request()
 		_comment_thread.wait_to_finish()
 		_comment_thread = null
+		_comment_glow.set_active(false)
 
 # 検討: open the just-saved game in the 棋譜検討 reviewer, on the move
 # the comment is about when there is one.
@@ -1767,10 +1788,8 @@ func _apply_teacher_side() -> void:
 # button, with the same border and ripples as a thinking opponent. Unlike
 # theirs, the effect lies over the layout, or the button would hide it.
 func _build_teacher_face() -> void:
-	var picture := (load(_TEACHER_FACE) as Texture2D).get_image().get_region(_TEACHER_FACE_REGION)
-	picture.resize(128, 128, Image.INTERPOLATE_LANCZOS)
 	_teacher_face = RoundedPortrait.new()
-	_teacher_face.texture = ImageTexture.create_from_image(picture)
+	_teacher_face.texture = _teacher_picture("thinking")
 	_teacher_face.radius = _TEACHER_FACE_SIZE * 0.5
 	_teacher_face.size = Vector2.ONE * _TEACHER_FACE_SIZE
 	_teacher_face.visible = false
@@ -1781,6 +1800,12 @@ func _build_teacher_face() -> void:
 	_teacher_glow.margin = 40.0
 	add_child(_teacher_glow)
 	add_child(_teacher_face)
+
+func _teacher_picture(expr: String) -> Texture2D:
+	var picture := (load(_TEACHER_PICTURE % expr) as Texture2D).get_image().get_region(
+		_TEACHER_FACE_REGION)
+	picture.resize(192, 192, Image.INTERPOLATE_LANCZOS)
+	return ImageTexture.create_from_image(picture)
 
 func _show_teacher_face() -> void:
 	# The button keeps its width while its text is shorter.

@@ -176,7 +176,9 @@ the move. With アニメーションを減らす on it is a still border.
 
 加藤先生 gets the same effect while she looks for hints: her thinking face
 covers the icon on her button, and the button reads 「先生が考え中…」. Here
-the effect lies over the layout, because the button would hide it.
+the effect lies over the layout, because the button would hide it. In the
+対局終了 dialog she has it while she prepares her comment, then a calm face
+when the comment is ready.
 
 Each `CharacterProfile.lines` holds short spoken lines per moment:
 `start`, `check` (the character gives check), `lose_piece` (loses a
