@@ -111,6 +111,23 @@ else:
     if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT: …
 ```
 
+## A list scrolls only by its scrollbar, not by swiping
+
+**Symptom:** dragging a finger over the rows of a `ScrollContainer` does
+nothing; only the thin scrollbar moves the list.
+
+**Cause:** the rows are `Button`s (or a `RichTextLabel`), whose default
+`mouse_filter` is `STOP`. They keep the touch, so the `ScrollContainer`
+never sees the drag.
+
+**Fix:** set `mouse_filter = Control.MOUSE_FILTER_PASS` on everything
+inside the `ScrollContainer` that covers its area. The button still gets
+its tap, and the container cancels the press once a swipe starts. That
+also needs `gui/common/default_scroll_deadzone` (16 in `project.godot`):
+with Godot's default of 0, a tap that moves by one pixel counts as a
+swipe and the button is never pressed. `scripts/tests/scroll_tests.gd`
+checks both on every scrolling screen; add new ones there.
+
 ## Layout drifts / board shifts between moves
 
 **Symptom:** board is centred at launch but nudges left/right each time a

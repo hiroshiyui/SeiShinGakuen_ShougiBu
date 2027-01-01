@@ -84,6 +84,10 @@ Godot is not on PATH — always invoke by full path.
 ~/.local/bin/Godot_v4.7.2-stable_linux.x86_64 \
   --headless -s res://scripts/tests/net_tests.gd --path .
 
+# GDScript tests (swipe-to-scroll and taps on every scrolling screen)
+~/.local/bin/Godot_v4.7.2-stable_linux.x86_64 \
+  --headless -s res://scripts/tests/scroll_tests.gd --path .
+
 # Headless random-move LAN opponent for testing against a phone
 # (`-- host`, `-- join`, or `-- join addr=<phone ip>`; add `drop` to
 # test the reconnect, `rematch` to ask for 再戦 after each game,

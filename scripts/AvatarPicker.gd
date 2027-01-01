@@ -51,6 +51,8 @@ func _ready() -> void:
 		btn.custom_minimum_size = _TILE + Vector2(_BORDER, _BORDER) * 2
 		btn.toggle_mode = true
 		btn.focus_mode = Control.FOCUS_NONE
+		# PASS lets a swipe that starts here reach the ScrollContainer.
+		btn.mouse_filter = Control.MOUSE_FILTER_PASS
 		# Nameless avatars, so TalkBack reads the group and number in grid
 		# order: 女子 1 … 女子 8, 男子 1 … 男子 8.
 		btn.accessibility_name = "%s %d" % [

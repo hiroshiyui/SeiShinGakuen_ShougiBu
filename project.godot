@@ -37,6 +37,7 @@ window/size/window_height_override.linuxbsd=960
 
 [gui]
 
+common/default_scroll_deadzone=16
 theme/custom="res://assets/themes/ui.tres"
 
 [physics]

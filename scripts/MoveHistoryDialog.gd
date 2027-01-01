@@ -73,6 +73,8 @@ func show_with(lines: PackedStringArray, live_ply: int) -> void:
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			btn.custom_minimum_size = Vector2(0, 72)
 			btn.add_theme_font_size_override("font_size", 24)
+			# PASS lets a swipe that starts here reach the ScrollContainer.
+			btn.mouse_filter = Control.MOUSE_FILTER_PASS
 			if ply == _live_ply:
 				_mark_current(btn)
 			btn.pressed.connect(_on_row_pressed.bind(ply))

@@ -101,6 +101,8 @@ func _build_row(entry: Dictionary) -> Control:
 	open_btn.add_theme_font_size_override("font_size", 22)
 	open_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	open_btn.pressed.connect(_on_open.bind(entry.path))
+	# PASS lets a swipe that starts here reach the ScrollContainer.
+	open_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(open_btn)
 
 	var del_btn := Button.new()
@@ -108,6 +110,7 @@ func _build_row(entry: Dictionary) -> Control:
 	del_btn.custom_minimum_size = Vector2(110, 88)
 	del_btn.add_theme_font_size_override("font_size", 24)
 	del_btn.pressed.connect(_on_delete_request.bind(entry.path))
+	del_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(del_btn)
 
 	return row
