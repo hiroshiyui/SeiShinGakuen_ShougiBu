@@ -122,6 +122,16 @@ if (( DO_FONTS )); then
     ./tools/build_font_subsets.py
 fi
 
+# --- Pictures ---
+# An outdated import cache once made the APK 5 MB larger. F-Droid always
+# imports from scratch; this gives us the same pictures.
+if (( DO_APK || DO_LINUX )); then
+    log "Checking picture imports"
+    ./tools/check_texture_imports.py --clean
+    "$GODOT" --headless --path . --import
+    ./tools/check_texture_imports.py
+fi
+
 # --- Android export (APK or AAB) ---
 if (( DO_APK )); then
     mkdir -p build

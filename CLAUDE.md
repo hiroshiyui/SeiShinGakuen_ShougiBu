@@ -161,7 +161,9 @@ Details and gotchas: [`docs/linux-build.md`](./docs/linux-build.md).
   Prefer `.webp` for photographic / AI-generated imagery (smaller APK
   than PNG at equivalent quality); use `.png` only when lossless edges
   matter (pixel-art icons). Commit the source image *and* its Godot
-  `.import` sidecar.
+  `.import` sidecar. Set `compress/mode=1` and `compress/lossy_quality=0.85`
+  for a lossy `.webp`: Godot's default is lossless and up to ten times
+  larger. `tools/check_texture_imports.py` checks this in every build.
 
 ## When working here
 
