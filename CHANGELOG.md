@@ -8,6 +8,8 @@ All notable changes to this project. Format follows
 
 ## [Unreleased]
 
+## [1.3.0] — 2027-01-01
+
 ### Changed
 - AI を入れ替え。Bonanza v3 のネットワークと MCTS の代わりに、
   姉妹プロジェクト ShogiDojo の思考エンジン（やねうら王にならった
@@ -18,17 +20,21 @@ All notable changes to this project. Format follows
   どこもほぼ同じ（上のレベルが約 83 % 勝つ）。
 - Lv 8 の加藤先生は、考慮時間のかぎり読むので、これまでより
   ずっと強くなった。序盤は定跡の中から手をランダムに選ぶので、
-  対局ごとに出だしが変わる。
+  いつも同じ出だしになるとは限らない。
 - 「加藤先生！教えてください！」の候補手は、対戦相手のレベルに
   関係なく、いつも同じ深さで読む。
 - 形勢が悪くなった Lv 1〜7 の相手は、指す前に 3〜5 秒ほど考え込む。
   読む時間が短くなっても、苦しんでいることが分かる。
 - 棋譜の解析は、最善手と実際の手を同じ深さで読み比べる。
-- アプリの大きさが小さくなった。初回起動時のモデルの展開もなくなった。
+- アプリが小さくなった（APK は約 88 MB から約 53 MB に）。初回起動時の
+  モデルの展開もなくなった。
 
 ### Fixed
 - 定跡に入っていた悪い手（☗7六歩 ☖3四歩 のあとの ☗6八銀 で角を
   取られるなど）を取り除いた。
+
+[Full release notes](./docs/release-notes/1.3.0.md) ·
+[GitHub Release](https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases/tag/1.3.0)
 
 ## [1.2.2] — 2026-12-30
 
@@ -709,7 +715,8 @@ First public release.
 [Full release notes](./docs/release-notes/0.1.1.md) ·
 [GitHub Release](https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases/tag/0.1.1)
 
-[Unreleased]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.2...HEAD
+[Unreleased]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.3.0...HEAD
+[1.3.0]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.2...1.3.0
 [1.2.2]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.1...1.2.2
 [1.2.1]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.0...1.2.1
 [1.2.0]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.1.4...1.2.0

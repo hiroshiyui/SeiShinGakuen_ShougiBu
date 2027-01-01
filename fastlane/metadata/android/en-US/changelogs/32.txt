@@ -1,0 +1,6 @@
+• New AI engine. It still runs entirely on your device.
+• Lv 8, Kato-sensei, is much stronger and now varies her openings.
+• Lv 1–7 are retuned and move faster. Lv 7 plays at about amateur 6-dan.
+• Lv 1–7 now hesitate for a few seconds when they are in trouble.
+• Removed bad moves from the opening book.
+• The app is much smaller.
