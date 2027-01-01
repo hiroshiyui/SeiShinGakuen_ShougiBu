@@ -174,6 +174,10 @@ whole layout, so the ripples pass under the 持ち駒 row and the board. It foll
 the 思考中 label, so it covers the whole turn including the pause before
 the move. With アニメーションを減らす on it is a still border.
 
+加藤先生 gets the same effect while she looks for hints: her thinking face
+covers the icon on her button, and the button reads 「先生が考え中…」. Here
+the effect lies over the layout, because the button would hide it.
+
 Each `CharacterProfile.lines` holds short spoken lines per moment:
 `start`, `check` (the character gives check), `lose_piece` (loses a
 飛 / 角), `win` and `lose`. The first three show in a comic balloon above the portrait, over the 持ち駒 row, for

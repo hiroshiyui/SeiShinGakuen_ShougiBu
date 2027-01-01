@@ -7,10 +7,11 @@ extends ColorRect
 # the name and the board rather than over them.
 
 const _SHADER := preload("res://assets/shaders/thinking_glow.gdshader")
-const MARGIN := 48.0
 const FADE_SEC := 0.4
 
 var target: Control = null
+var radius := 6.0  # of the portrait's corners
+var margin := 48.0  # how far the ripples spread
 
 var _tween: Tween = null
 var _active := false
@@ -25,7 +26,8 @@ func _init() -> void:
 func _ready() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = _SHADER
-	mat.set_shader_parameter("margin", MARGIN)
+	mat.set_shader_parameter("margin", margin)
+	mat.set_shader_parameter("radius", radius)
 	material = mat
 
 # Counted here rather than with the shader's TIME, so that every turn starts
@@ -54,6 +56,6 @@ func set_active(active: bool) -> void:
 		_tween.tween_callback(set_process.bind(false))
 
 func _follow_target() -> void:
-	size = target.size + Vector2.ONE * 2.0 * MARGIN
-	global_position = target.global_position - Vector2.ONE * MARGIN
+	size = target.size + Vector2.ONE * 2.0 * margin
+	global_position = target.global_position - Vector2.ONE * margin
 	(material as ShaderMaterial).set_shader_parameter("size", size)

@@ -134,13 +134,16 @@ var _portrait_fade_tween: Tween = null
 var _teacher_thread: Thread
 var _thinking: bool = false
 var _teacher_thinking: bool = false
-# Thought balloon over 加藤先生's icon while the suggestion search runs.
-const _TEACHER_THOUGHT := "先生が考え中"
-const _TEACHER_DOT_MSEC := 400
-var _teacher_bubble: PanelContainer = null
-var _teacher_bubble_label: Label = null
-var _teacher_bubble_tween: Tween = null
-var _teacher_bubble_since_msec: int = 0
+# 加藤先生's thinking face, over her button while she looks for hints.
+const _TEACHER_THINKING := "先生が考え中…"
+const _TEACHER_FACE := "res://assets/characters/teachers/katou-sensei/thinking.webp"
+# Her head in that picture, and how large it is shown.
+const _TEACHER_FACE_REGION := Rect2i(80, 35, 720, 720)
+const _TEACHER_FACE_SIZE := 64.0
+var _teacher_face: RoundedPortrait = null
+var _teacher_glow: ThinkingGlow = null
+var _teacher_face_tween: Tween = null
+var _teacher_btn_text: String = ""
 var _ai_enabled: bool = false
 # 通信対戦 (ROADMAP Phase 8): the other side is a person on another device,
 # reached through the NetSession autoload. `_lan_waiting` is true while
@@ -298,7 +301,7 @@ func _ready() -> void:
 	_close_suggestions_btn.pressed.connect(_close_suggestions)
 	_apply_teacher_side()
 	_teacher_row.visible = _ai_enabled
-	_build_teacher_bubble()
+	_build_teacher_face()
 	if _lan:
 		_setup_lan()
 	_setup_player_strip()
@@ -895,8 +898,8 @@ func _process(_delta: float) -> void:
 		_place_speech_bubble()
 	if _player_speech.modulate.a > 0.0:
 		_place_player_speech()
-	if _teacher_bubble.modulate.a > 0.0:
-		_update_teacher_bubble()
+	if _teacher_face.visible:
+		_place_teacher_face()
 	if _comment_thread != null:
 		if _comment_thread.is_alive():
 			_update_comment_placeholder()
@@ -1387,12 +1390,13 @@ func _start_gameover_comment() -> void:
 		_core.move_log_packed(), candidates, _comment_stop))
 
 const _COMMENT_THINKING := "加藤先生が検討中..."
+const _COMMENT_DOT_MSEC := 400
 
 # Cycles the dots, so it shows that she is still at it.
 func _update_comment_placeholder() -> void:
 	_gameover_comment.visible_characters = -1 if Settings.reduce_motion else \
 		_COMMENT_THINKING.length() - 2 \
-			+ ((Time.get_ticks_msec() - _comment_since_msec) / _TEACHER_DOT_MSEC) % 3
+			+ ((Time.get_ticks_msec() - _comment_since_msec) / _COMMENT_DOT_MSEC) % 3
 
 # Worker thread: analyses each candidate move on a private ShogiCore
 # and returns the worst one as an Analyzer entry (with `ply`), or {}.
@@ -1686,7 +1690,7 @@ func _join_workers() -> void:
 	_teacher_thread = null
 	_thinking = false
 	if _teacher_thinking:
-		_hide_teacher_bubble()
+		_hide_teacher_face()
 	_teacher_thinking = false
 
 # Call before starting a search on _core, while it is still free.
@@ -1759,69 +1763,60 @@ func _apply_teacher_side() -> void:
 	_teacher_left_spacer.visible = right
 	_teacher_right_spacer.visible = not right
 
-# Same balloon as the speech lines, drawn as a thought balloon. Built in
-# code: it is a root-level overlay like OpponentSpeech, so it never
-# perturbs the VBox.
-func _build_teacher_bubble() -> void:
-	_teacher_bubble = PanelContainer.new()
-	_teacher_bubble.set_script(_speech_bubble.get_script())
-	_teacher_bubble.thought = true
-	_teacher_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_teacher_bubble.modulate.a = 0.0
-	_teacher_bubble_label = Label.new()
-	_teacher_bubble_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_teacher_bubble_label.add_theme_color_override(
-		"font_color", _speech_label.get_theme_color("font_color"))
-	_teacher_bubble_label.add_theme_font_size_override(
-		"font_size", _speech_label.get_theme_font_size("font_size"))
-	_teacher_bubble_label.add_theme_font_override(
-		"font", _speech_label.get_theme_font("font"))
-	# Reserve the width of all three dots so the balloon doesn't resize
-	# as they cycle.
-	_teacher_bubble_label.text = _TEACHER_THOUGHT + "..."
-	_teacher_bubble.add_child(_teacher_bubble_label)
-	add_child(_teacher_bubble)
-	_teacher_bubble_label.custom_minimum_size.x = _teacher_bubble_label.get_minimum_size().x
+# While 加藤先生 looks for hints, her thinking face covers the icon on her
+# button, with the same border and ripples as a thinking opponent. Unlike
+# theirs, the effect lies over the layout, or the button would hide it.
+func _build_teacher_face() -> void:
+	var picture := (load(_TEACHER_FACE) as Texture2D).get_image().get_region(_TEACHER_FACE_REGION)
+	picture.resize(128, 128, Image.INTERPOLATE_LANCZOS)
+	_teacher_face = RoundedPortrait.new()
+	_teacher_face.texture = ImageTexture.create_from_image(picture)
+	_teacher_face.radius = _TEACHER_FACE_SIZE * 0.5
+	_teacher_face.size = Vector2.ONE * _TEACHER_FACE_SIZE
+	_teacher_face.visible = false
+	_teacher_face.modulate.a = 0.0
+	_teacher_glow = ThinkingGlow.new()
+	_teacher_glow.target = _teacher_face
+	_teacher_glow.radius = _teacher_face.radius
+	_teacher_glow.margin = 40.0
+	add_child(_teacher_glow)
+	add_child(_teacher_face)
 
-func _show_teacher_bubble() -> void:
-	if _teacher_bubble_tween != null and _teacher_bubble_tween.is_valid():
-		_teacher_bubble_tween.kill()
-	_teacher_bubble_since_msec = Time.get_ticks_msec()
-	_update_teacher_bubble()
-	_teacher_bubble_tween = create_tween()
-	_teacher_bubble_tween.tween_property(
-		_teacher_bubble, "modulate:a", 1.0, Settings.anim(0.12))
+func _show_teacher_face() -> void:
+	# The button keeps its width while its text is shorter.
+	_teacher_btn.custom_minimum_size.x = _teacher_btn.size.x
+	_teacher_btn_text = _teacher_btn.text
+	_teacher_btn.text = _TEACHER_THINKING
+	_teacher_btn.add_theme_color_override(
+		"font_disabled_color", _teacher_btn.get_theme_color("font_color"))
+	_place_teacher_face()
+	_teacher_face.visible = true
+	_fade_teacher_face(1.0)
+	_teacher_glow.set_active(true)
 
-func _hide_teacher_bubble() -> void:
-	if _teacher_bubble_tween != null and _teacher_bubble_tween.is_valid():
-		_teacher_bubble_tween.kill()
-	_teacher_bubble_tween = create_tween()
-	_teacher_bubble_tween.tween_property(
-		_teacher_bubble, "modulate:a", 0.0, Settings.anim(0.12))
+func _hide_teacher_face() -> void:
+	_teacher_btn.text = _teacher_btn_text
+	_teacher_btn.custom_minimum_size.x = 0.0
+	_teacher_btn.remove_theme_color_override("font_disabled_color")
+	_fade_teacher_face(0.0)
+	_teacher_face_tween.tween_callback(_teacher_face.hide)
+	_teacher_glow.set_active(false)
 
-# Cycles the dots ("." → ".." → "...") and parks the balloon above the
-# teacher button, its bubble trail on 加藤先生's icon. Runs every frame
-# while it shows, so it follows the button when the layout moves.
-func _update_teacher_bubble() -> void:
-	const EDGE := 12.0
-	var dots := 3
-	if not Settings.reduce_motion:
-		dots = 1 + ((Time.get_ticks_msec() - _teacher_bubble_since_msec)
-			/ _TEACHER_DOT_MSEC) % 3
-	var text := _TEACHER_THOUGHT + ".".repeat(dots)
-	if _teacher_bubble_label.text != text:
-		_teacher_bubble_label.text = text
+func _fade_teacher_face(alpha: float) -> void:
+	if _teacher_face_tween != null and _teacher_face_tween.is_valid():
+		_teacher_face_tween.kill()
+	_teacher_face_tween = create_tween()
+	_teacher_face_tween.tween_property(
+		_teacher_face, "modulate:a", alpha, Settings.anim(ThinkingGlow.FADE_SEC))
+
+# Centred on the button's icon. Runs every frame while it shows, so it
+# follows the button when the layout moves.
+func _place_teacher_face() -> void:
 	var btn: Rect2 = _teacher_btn.get_global_rect()
-	var icon_w := float(_teacher_btn.icon.get_width()) if _teacher_btn.icon != null else 0.0
-	var center_x: float = (btn.position.x + icon_w * 0.5
-		+ _teacher_btn.get_theme_stylebox("normal").get_margin(SIDE_LEFT))
-	var sz: Vector2 = _teacher_bubble.get_combined_minimum_size()
-	var x: float = clampf(center_x - sz.x * 0.5, EDGE,
-		maxf(EDGE, get_viewport_rect().size.x - sz.x - EDGE))
-	_teacher_bubble.size = sz
-	_teacher_bubble.global_position = Vector2(
-		x, maxf(EDGE, btn.position.y - _teacher_bubble.TAIL_LENGTH - sz.y))
-	_teacher_bubble.set_tail_x(center_x - x)
+	var icon_x: float = (_teacher_btn.get_theme_stylebox("normal").get_margin(SIDE_LEFT)
+		+ _teacher_btn.icon.get_width() * 0.5)
+	_teacher_face.global_position = (btn.position + Vector2(icon_x, btn.size.y * 0.5)
+		- _teacher_face.size * 0.5)
 
 func _on_teacher_pressed() -> void:
 	if _game_over or _thinking or _teacher_thinking or not _ai_enabled:
@@ -1835,7 +1830,7 @@ func _on_teacher_pressed() -> void:
 	_thinking = true
 	_teacher_thinking = true
 	_set_player_expression("thinking")
-	_show_teacher_bubble()
+	_show_teacher_face()
 	_undo_btn.disabled = true
 	_teacher_btn.disabled = true
 	_history_btn.disabled = true
@@ -1861,7 +1856,7 @@ func _finish_teacher_think() -> void:
 	_teacher_thinking = false
 	_set_player_expression(PLAYER_MIRROR.get(_expression, "neutral"))
 	_thinking = false
-	_hide_teacher_bubble()
+	_hide_teacher_face()
 	# Resync the UI with the authoritative Rust state. If the main thread
 	# ever touched `_core` while the worker held `&mut self` (a deferred
 	# signal, a resize callback, etc.), godot-rust may have returned default
