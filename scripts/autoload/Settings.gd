@@ -22,18 +22,19 @@ const MAX_LEVEL := 8
 # Temperature decays from loose at Lv 1 to greedy at Lv 8, so weaker levels
 # make plausible-looking mistakes instead of random ones.
 #
-# `nodes` is provisional for Lv 1-7: they should play as strongly as they did
-# with the Bonanza network, and are still being measured against it. Lv 8 is
-# limited only by CharacterProfile.time_limit_ms().
+# `nodes` was set by games (ADR-0015): Lv 7 is about 六段, and each level below
+# wins about one game in six against the next. Measure again before changing
+# them: docs/usi-engine.md. Lv 8 is limited only by
+# CharacterProfile.time_limit_ms().
 const LEVEL_PARAMS := [
 	{},                                              # 0 unused (1-indexed)
-	{nodes = 500,           temperature = 1.2},  # Lv 1
-	{nodes = 1_000,         temperature = 1.0},  # Lv 2
-	{nodes = 2_000,         temperature = 0.8},  # Lv 3
-	{nodes = 3_000,         temperature = 0.6},  # Lv 4
-	{nodes = 4_000,         temperature = 0.4},  # Lv 5
-	{nodes = 6_000,         temperature = 0.2},  # Lv 6
-	{nodes = 8_000,         temperature = 0.1},  # Lv 7
+	{nodes = 650,           temperature = 1.2},  # Lv 1
+	{nodes = 1_900,         temperature = 1.0},  # Lv 2
+	{nodes = 8_000,         temperature = 0.8},  # Lv 3
+	{nodes = 21_000,        temperature = 0.6},  # Lv 4
+	{nodes = 32_000,        temperature = 0.4},  # Lv 5
+	{nodes = 68_000,        temperature = 0.2},  # Lv 6
+	{nodes = 170_000,       temperature = 0.1},  # Lv 7
 	{nodes = 1_000_000_000, temperature = 0.0},  # Lv 8, in practice bounded by time
 ]
 

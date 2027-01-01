@@ -182,7 +182,8 @@ func _test_moods() -> String:
 				return "%s: roll_dials missing keys" % c.id
 			if int(d["nodes"]) <= 0:
 				return "%s: rolled nodes <= 0" % c.id
-			seen_variants[int(d["nodes"])] = true
+			# A mood can differ in either dial (Lv 4-6 differ only in temperature).
+			seen_variants[[int(d["nodes"]), float(d["temperature"])]] = true
 		if c.moods.is_empty() and seen_variants.size() != 1:
 			return "%s: no moods but roll varied" % c.id
 		if c.moods.size() > 1 and seen_variants.size() < 2:

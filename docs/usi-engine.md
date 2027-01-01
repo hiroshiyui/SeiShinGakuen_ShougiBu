@@ -36,19 +36,28 @@ are not reproduced.
 
 ## Matching the levels to a strength
 
-`nodes` has no natural value for a level, so it is found by playing. To keep
-a level as strong as it was, play the new engine against the old one:
+`nodes` has no natural value for a level, so it is found by playing. Measure
+again after every change of the engine or of the way a move is chosen.
 
-1. Build `seishin_usi` from before the change and from after it.
-2. Set both to the level's temperature, and the old one to its old
-   `nodes` (or `Playouts`, up to 1.2.2, times 1.4 for its two threads).
-3. Play pairs of games from varied openings, each side moving first once.
-4. After every pair, raise or lower the new engine's `Nodes`, in smaller and
-   smaller steps, until both win about half of the games.
-5. Check that every level still beats the one below it.
+**Lv 7** is set against an opponent of known grade, ぴよ将棋 Lv36 (六段), on
+the phone:
 
-Expect about 40 games for each level; fewer say little. The current values
-for Lv 1–7 are provisional, because these games are not finished.
+1. Play with her temperature, changing sides after every game.
+2. After a win halve `Nodes`, after a loss double it; make the steps smaller
+   as the games go on.
+3. Take the value at which she wins half of the games. Twelve games still
+   leave it uncertain by a factor of about 1.7 either way.
+
+**Lv 1–6** are set from the top down by the gaps between neighbours:
+
+1. Let each level play the one above it on the PC, with both levels' moods
+   drawn for every move, from varied openings, each side moving first once.
+2. Change `nodes` until the higher level wins about 83 %.
+3. Confirm with at least 120 games a pair (about 7 minutes for all six pairs
+   with 10 games at a time).
+
+The current values and results are in
+[ADR-0015](./adr/0015-dojo-engine-nnue.md).
 
 ## Behaviour
 

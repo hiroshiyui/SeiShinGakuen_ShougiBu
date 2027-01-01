@@ -8,18 +8,18 @@ id = "takahashi-yuriko"
 display_name = "高橋ゆり子"
 portrait_dir = "res://assets/characters/students/takahashi-yuriko/"
 level = 3
-nodes = 2000
+nodes = 8000
 temperature = 0.8
 moods = Array[Dictionary]([{
-"nodes": 2000,
+"nodes": 8000,
 "temperature": 0.8,
 "weight": 0.6
 }, {
-"nodes": 5000,
+"nodes": 13000,
 "temperature": 0.3,
 "weight": 0.3
 }, {
-"nodes": 9000,
+"nodes": 16000,
 "temperature": 0.0,
 "weight": 0.1
 }])

@@ -80,7 +80,7 @@ The existing README covers: tagline → screenshots → features → tech stack 
 - Preserve that structure.
 - Update the "Features" section in lockstep with code changes — it's currently the project's most authoritative description of behaviour for a casual reader.
 - The "Tech Stack" section names Godot 4.7.2 + Rust GDExtension + dojo_engine + nnue_kp256.nnue. Keep the version numbers accurate.
-- Describe AI strength honestly. Lv 1–7 are meant to be as strong as with the old AI (provisional, see ADR-0015); Lv 8 is limited only by thinking time and is far stronger.
+- Describe AI strength honestly. Lv 7 is about 六段 (even with ぴよ将棋 Lv36 in 12 games), and each of Lv 2–7 wins about 83 % against the level below (ADR-0015); Lv 8 is limited only by thinking time and is far stronger.
 
 ### ROADMAP.md
 

@@ -8,18 +8,18 @@ id = "suzuki-suzu"
 display_name = "鈴木すず"
 portrait_dir = "res://assets/characters/students/suzuki-suzu/"
 level = 2
-nodes = 1000
+nodes = 1900
 temperature = 1.0
 moods = Array[Dictionary]([{
-"nodes": 1000,
+"nodes": 1900,
 "temperature": 1.0,
 "weight": 0.6
 }, {
-"nodes": 4000,
+"nodes": 6500,
 "temperature": 0.4,
 "weight": 0.3
 }, {
-"nodes": 9000,
+"nodes": 16000,
 "temperature": 0.0,
 "weight": 0.1
 }])

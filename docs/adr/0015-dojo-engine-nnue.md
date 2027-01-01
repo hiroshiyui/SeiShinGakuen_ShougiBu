@@ -31,11 +31,14 @@ encoder and the Bonanza model are removed.
 `tools/sync_dojo_engine.sh`. A git dependency would make every build,
 F-Droid's included, download all of ShogiDojo (485 MB).
 
-**Keep the characters as strong as they were.** The dial `playouts` became
-`nodes`. For Lv 1–7 it is set by games against each character's old self
-(method in `docs/usi-engine.md`); temperatures and mood weights did not
-change. The values are provisional until those games are finished. Lv 8
-keeps being limited only by time.
+**Keep the gaps between the characters, not their exact old strength.** The
+dial `playouts` became `nodes`; temperatures and mood weights did not change.
+
+- Lv 8 keeps being limited only by time. She plays at full strength.
+- Lv 7 is a high-grade amateur, about 六段: even with ぴよ将棋 Lv36.
+- Each of Lv 2–7 should win about 83 % against the level below.
+
+`nodes` was set by games (method in `docs/usi-engine.md`).
 
 **The weaker levels choose among rated moves.** The engine's
 `search_loosely` rates the 8 best with small searches and draws one by
@@ -47,11 +50,28 @@ of the hints and the analysis, `engine.rs` rates the moves one by one.
 
 ## Consequences
 
-- With the provisional values, Lv 4–7 are weaker than before. The measured
-  values and results will be added here. Until then, do not release.
+- Measured on 2027-01-01:
+
+  | Level | `nodes`, usual mood | Wins against the level below (120 games) |
+  |---|---|---|
+  | 1 | 650 | – |
+  | 2 | 1,900 | 80 % |
+  | 3 | 8,000 | 87 % |
+  | 4 | 21,000 | 82 % |
+  | 5 | 32,000 | 85 % |
+  | 6 | 68,000 | 84 % |
+  | 7 | 170,000 | 82 % |
+
+  Each result is uncertain by about 7 points.
+- Lv 7 won 6 of 12 games against ぴよ将棋 Lv36 (R2330) on the G50, at 122,000
+  to 262,000 positions a move. That puts the even point at about 170,000, but
+  with so few games it could be anywhere from 100,000 to 280,000.
+- The games had no opening book and no extra thinking in bad positions, so
+  in the app Lv 1–7 are slightly stronger than measured.
 - On the G50 the app searches about 317,000 positions a second with one
-  thread and 589,000 with two. With the provisional values Lv 1–7 need a
-  fraction of a second instead of several seconds. GameController still adds its short thinking pause.
+  thread and 589,000 with two. Lv 1–7 need about half a second at
+  most, or 1.6 s when they think longer in a bad position. GameController
+  adds a short thinking pause.
 - Lv 8 is now far stronger than before, and than most human players.
 - Hints no longer depend on the opponent's level; they always come from a
   search of up to 1,000,000 positions.
