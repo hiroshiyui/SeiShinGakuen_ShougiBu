@@ -69,7 +69,7 @@ Confirm at each step that's user-visible.
    **Sizes.** Compare both files with the previous release:
    ```bash
    gh release view <prev> --json assets --jq '.assets[] | select(.name|test("apk$|AppImage$")) | "\(.size/1e6) MB  \(.name)"'
-   ls -l $A $L | awk '{print $5/1e6, "MB ", $NF}'
+   stat -c '%s bytes  %n' $A $L | numfmt --to=si --round=nearest --format='%.1f'
    ./tools/check_texture_imports.py
    ```
    Show the user old and new sizes. If either file grew by more than 1 MB,
@@ -77,7 +77,9 @@ Confirm at each step that's user-visible.
    files in both APKs (`gh release download <prev> -p '*.apk' -D <temp dir>`
    gets the old one):
    ```bash
-   unzip -v <apk> | awk '$3 ~ /^[0-9]+$/ && NF>=8 {printf "%7.2f MB %s\n", $3/1e6, $8}' | sort -rn | head -25
+   python3 -c 'import sys, zipfile
+   files = sorted(zipfile.ZipFile(sys.argv[1]).infolist(), key=lambda f: -f.compress_size)
+   for f in files[:25]: print(f"{f.compress_size / 1e6:7.2f} MB {f.filename}")' <apk>
    ```
    Growth from new content is fine; waste is not. See "Package Size".
 9. **Smoke-install** if `adb devices` shows a device:
@@ -163,7 +165,7 @@ If anything fails: **stop** (no bump, no build, no tag), report the failing case
 
 ## Package Size
 
-After 1.3.0 the APK is about 43 MB and the AppImage about 38 MB. In the APK,
+In 1.3.1 the APK is about 43 MB and the AppImage about 38 MB. In the APK,
 Godot takes 24 MB, pictures about 8 MB and `libshogi_core.so` 4 MB.
 
 What has made it larger without anyone noticing:
