@@ -8,6 +8,8 @@ All notable changes to this project. Format follows
 
 ## [Unreleased]
 
+## [1.3.1] — 2027-01-01
+
 ### Added
 - AI が考えているあいだ、相手のアバターの枠が、潮の満ち引きのように
   ゆっくり明るくなったり暗くなったりし、まわりに波紋が広がる。
@@ -19,6 +21,9 @@ All notable changes to this project. Format follows
 ### Changed
 - アプリをさらに小さくした（APK は約 53 MB から約 43 MB に、Linux 版は
   約 48 MB から約 38 MB に）。見た目は変わらない。
+
+[Full release notes](./docs/release-notes/1.3.1.md) ·
+[GitHub Release](https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases/tag/1.3.1)
 
 ## [1.3.0] — 2027-01-01
 
@@ -727,7 +732,8 @@ First public release.
 [Full release notes](./docs/release-notes/0.1.1.md) ·
 [GitHub Release](https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases/tag/0.1.1)
 
-[Unreleased]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.3.0...HEAD
+[Unreleased]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.3.1...HEAD
+[1.3.1]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.3.0...1.3.1
 [1.3.0]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.2...1.3.0
 [1.2.2]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.1...1.2.2
 [1.2.1]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.0...1.2.1
