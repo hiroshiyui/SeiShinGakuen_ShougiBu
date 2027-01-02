@@ -25,6 +25,9 @@ All notable changes to this project. Format follows
   一度だけ鳴る。
 - 設定に「音楽」のスイッチを追加。効果音とは別に消せる。
 
+### Changed
+- クレジット画面の見出しの帯を、下の本文と同じ角丸にした。
+
 ## [1.4.0] — 2027-01-02
 
 ### Added
