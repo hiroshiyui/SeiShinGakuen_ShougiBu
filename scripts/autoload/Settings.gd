@@ -206,6 +206,10 @@ var teacher_side: String = "right"  # "left" or "right"
 var selected_character_id: String = ""  # empty = no character picked yet (first launch)
 var sound_enabled: bool = true
 var music_enabled: bool = true
+# Percent. The switch turns the music off, so the slider stops at 10.
+const MUSIC_VOLUME_MIN := 10
+const MUSIC_VOLUME_DEFAULT := 50
+var music_volume: int = MUSIC_VOLUME_DEFAULT
 # Accessibility: collapse decorative tweens (board zoom, piece slide,
 # panel fades) to instant. Feedback flashes stay — they carry meaning.
 var reduce_motion: bool = false
@@ -345,6 +349,13 @@ func set_music_enabled(enabled: bool) -> void:
 	music_enabled = enabled
 	_save_prefs()
 
+func set_music_volume(percent: int) -> void:
+	percent = clampi(percent, MUSIC_VOLUME_MIN, 100)
+	if percent == music_volume:
+		return
+	music_volume = percent
+	_save_prefs()
+
 func set_reduce_motion(enabled: bool) -> void:
 	if enabled == reduce_motion:
 		return
@@ -456,6 +467,8 @@ func _load_prefs() -> void:
 		search_threads = threads
 	sound_enabled = _cfg_bool(cfg, "audio", "sound_enabled", true)
 	music_enabled = _cfg_bool(cfg, "audio", "music_enabled", true)
+	music_volume = clampi(_cfg_int(cfg, "audio", "music_volume", MUSIC_VOLUME_DEFAULT),
+		MUSIC_VOLUME_MIN, 100)
 	reduce_motion = _cfg_bool(cfg, "ui", "reduce_motion", false)
 	var aid: Variant = cfg.get_value("player", "avatar", "")
 	avatar_id = aid if is_avatar_id(aid) else ""
@@ -511,6 +524,7 @@ func _save_prefs() -> void:
 	cfg.set_value("ai", "measured_by", _app_version())
 	cfg.set_value("audio", "sound_enabled", sound_enabled)
 	cfg.set_value("audio", "music_enabled", music_enabled)
+	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("ui", "reduce_motion", reduce_motion)
 	cfg.set_value("player", "avatar", avatar_id)
 	cfg.set_value("player", "avatar_prompted", avatar_prompted)

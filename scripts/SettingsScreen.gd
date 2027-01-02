@@ -1,6 +1,7 @@
 extends Control
 
 @onready var _music: CheckButton = %MusicToggle
+@onready var _music_volume: HSlider = %MusicVolume
 @onready var _sound: CheckButton = %SoundToggle
 @onready var _motion: CheckButton = %MotionToggle
 @onready var _deep: CheckButton = %DeepToggle
@@ -20,7 +21,13 @@ func _ready() -> void:
 	_music.button_pressed = Settings.music_enabled
 	_music.toggled.connect(func(pressed: bool) -> void:
 		Settings.set_music_enabled(pressed)
-		SoundManager.refresh_music())
+		SoundManager.refresh_music()
+		_sync_music_volume())
+	_music_volume.value = Settings.music_volume
+	_music_volume.value_changed.connect(func(percent: float) -> void:
+		Settings.set_music_volume(int(percent))
+		SoundManager.apply_music_volume())
+	_sync_music_volume()
 	_sound.button_pressed = Settings.sound_enabled
 	_sound.toggled.connect(_on_sound_toggled)
 	_motion.button_pressed = Settings.reduce_motion
@@ -87,6 +94,11 @@ func _handle_back() -> void:
 	if BackGuard.swallows_back([_teacher_side, _think_time]):
 		return
 	_on_back()
+
+# Nothing to adjust while the music is off.
+func _sync_music_volume() -> void:
+	_music_volume.editable = Settings.music_enabled
+	_music_volume.modulate.a = 1.0 if Settings.music_enabled else 0.5
 
 func _sync_switch_text(t: CheckButton, on: bool) -> void:
 	t.text = "オン" if on else "オフ"

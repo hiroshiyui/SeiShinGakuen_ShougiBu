@@ -25,11 +25,14 @@ func _main() -> void:
 	_settings._set_storage_paths_for_test(_SAVE, _PREFS)
 	_settings.mode = _settings.Mode.H_VS_H
 	_settings.music_enabled = true
+	_settings.music_volume = _settings.MUSIC_VOLUME_DEFAULT
+	_sound.apply_music_volume()
 	_settings.avatar_prompted = true  # or the title opens the avatar picker
 
 	_test_tracks()
 	await _test_screens()
 	await _test_switch()
+	await _test_volume()
 	await _test_loop()
 	await _test_jingle()
 	await _test_game()
@@ -124,6 +127,31 @@ func _test_switch() -> void:
 		_player.playing and is_equal_approx(_player.volume_linear, 1.0)
 		and _player.get_playback_position() > 2.5)
 	title.free()
+
+func _test_volume() -> void:
+	var bus := AudioServer.get_bus_index("Music")
+	_check("the music has its own bus", bus > 0 and _player.bus == &"Music")
+	var screen := await _open("res://scenes/SettingsScreen.tscn")
+	var slider: HSlider = screen.get_node("%MusicVolume")
+	_check("the slider starts in the middle, and so does the volume", slider.value == 50.0
+		and is_equal_approx(AudioServer.get_bus_volume_linear(bus), 0.25))
+	slider.value = 100
+	_check("the slider turns the music up to full volume",
+		is_equal_approx(AudioServer.get_bus_volume_linear(bus), 1.0))
+	slider.value = 50
+	_check("the slider turns the music down at once",
+		_settings.music_volume == 50
+		and is_equal_approx(AudioServer.get_bus_volume_linear(bus), 0.25))
+	_check("and nothing else", is_zero_approx(AudioServer.get_bus_volume_db(0)))
+	await _wait(_sound.MUSIC_FADE_OUT_SEC + _sound.MUSIC_FADE_IN_SEC + 0.4)
+	_check("a fade does not undo it", is_equal_approx(_player.volume_linear, 1.0)
+		and is_equal_approx(AudioServer.get_bus_volume_linear(bus), 0.25))
+	var toggle: CheckButton = screen.get_node("%MusicToggle")
+	toggle.button_pressed = false
+	_check("no slider while 音楽 is off", not slider.editable)
+	toggle.button_pressed = true
+	_check("and again when it is on", slider.editable)
+	screen.free()
 
 func _test_jingle() -> void:
 	_sound.play_music("game")

@@ -92,12 +92,21 @@ theme_override_constants/separation = 16
 
 [node name="MusicLabel" type="Label" parent="Layout/Center/Panel/Box/MusicRow"]
 text = "音楽"
-size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.92, 0.92, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 28
 theme_override_fonts/font = ExtResource("3_mplus2")
+
+[node name="MusicVolume" type="HSlider" parent="Layout/Center/Panel/Box/MusicRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 72)
+size_flags_horizontal = 3
+min_value = 10.0
+max_value = 100.0
+step = 10.0
+value = 50.0
+accessibility_name = "音楽の音量"
 
 [node name="MusicToggle" type="CheckButton" parent="Layout/Center/Panel/Box/MusicRow"]
 unique_name_in_owner = true

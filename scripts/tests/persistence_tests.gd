@@ -37,6 +37,8 @@ func _initialize() -> void:
 		_test_sound_enabled_roundtrip)
 	_run("music_enabled defaults to true and round-trips through prefs",
 		_test_music_enabled_roundtrip)
+	_run("music_volume defaults to 50, round-trips and stays in range",
+		_test_music_volume)
 	_run("reduce_motion defaults to false and round-trips through prefs",
 		_test_reduce_motion_roundtrip)
 	_run("AI thinking time scales limits and round-trips through prefs",
@@ -223,6 +225,21 @@ func _test_music_enabled_roundtrip() -> String:
 	if fresh.sound_enabled != true:
 		return "turning the music off also turned the sound effects off"
 	_settings.set_music_enabled(true)
+	return ""
+
+func _test_music_volume() -> String:
+	if _settings.music_volume != 50:
+		return "default music_volume was not 50"
+	_settings.set_music_volume(40)
+	var fresh := _SettingsScript.new()
+	fresh._set_storage_paths_for_test(_TEST_SAVE, _TEST_PREFS)
+	fresh._load_prefs()
+	if fresh.music_volume != 40:
+		return "music_volume did not survive prefs round-trip: %d" % fresh.music_volume
+	_settings.set_music_volume(0)
+	if _settings.music_volume != 10:
+		return "music_volume went below its minimum: %d" % _settings.music_volume
+	_settings.set_music_volume(50)
 	return ""
 
 func _test_reduce_motion_roundtrip() -> String:

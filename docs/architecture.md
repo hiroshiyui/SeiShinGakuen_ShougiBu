@@ -474,7 +474,8 @@ Test with `scripts/tests/net_tests.gd` (two sessions over loopback) and
   for the `game_over` jingle, which keeps `loop=false`. 通信対戦 has no
   music, in the lobby or in the game, because the players sit together.
   `Settings.music_enabled` (音楽) turns music off apart from the sound
-  effects. The `/compose-theme-music` skill has the whole procedure.
+  effects, and `Settings.music_volume` sets the volume of the `Music` bus,
+  which `SoundManager` creates; fades move the player's own volume. The `/compose-theme-music` skill has the whole procedure.
 - **New visual asset (ComfyUI output, illustrations, icons)** — drop
   under the folder that matches its role: `assets/backgrounds/` for
   gutter / full-screen decoration, `assets/ui/` for button/icon art,

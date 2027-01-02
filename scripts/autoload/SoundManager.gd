@@ -21,6 +21,7 @@ const SCENE_MUSIC := {
 }
 # As a track in SCENE_MUSIC: let whatever is playing go on.
 const KEEP_MUSIC := "*"
+const MUSIC_BUS := "Music"
 const MUSIC_FADE_IN_SEC := 1.5
 const MUSIC_FADE_OUT_SEC := 1.0
 
@@ -31,7 +32,11 @@ var _music_playing := ""  # in the player, perhaps fading out
 var _music_fade: Tween
 
 func _ready() -> void:
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(AudioServer.bus_count - 1, MUSIC_BUS)
+	apply_music_volume()
 	_music = AudioStreamPlayer.new()
+	_music.bus = MUSIC_BUS
 	add_child(_music)
 	# Auto-wire a click SFX on every BaseButton (Button, CheckButton,
 	# OptionButton, the 投了/待った/閉じる buttons, suggestion rows, etc.)
@@ -80,6 +85,12 @@ func refresh_music() -> void:
 		_fade_music(1.0, MUSIC_FADE_IN_SEC)
 	elif wanted != "":
 		_start_music(wanted)
+
+# The player's volume belongs on the bus: the fades move the track's own volume.
+# Squared, because the ear hears half the amplitude as much more than half.
+func apply_music_volume() -> void:
+	AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(MUSIC_BUS),
+		pow(Settings.music_volume / 100.0, 2.0))
 
 func _start_music(track: String) -> void:
 	_music_playing = track
