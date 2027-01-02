@@ -2,7 +2,7 @@ extends Control
 
 # 形勢グラフ for the 棋譜検討 reviewer: one bar per move showing the
 # engine's 先手勝率 before that move (up = 先手 ahead, down = 後手
-# ahead), a dot on 疑問手 / 悪手, and a cursor at the move being viewed.
+# ahead), a mark on 疑問手 (△) / 悪手 (×), and a cursor at the move being viewed.
 # Tap or drag to jump to a move.
 
 signal ply_selected(ply: int)
@@ -14,6 +14,7 @@ const _SENTE := Color(0.96, 0.9, 0.7, 0.95)
 const _GOTE := Color(0.45, 0.62, 0.85, 0.95)
 const _CURSOR := Color(1.0, 0.45, 0.2, 1.0)
 const _QUESTIONABLE := Color(0.98, 0.82, 0.3, 1)
+const _MARK_R := 6.0
 const _BLUNDER := Color(1.0, 0.42, 0.38, 1)
 
 # One entry per played move; {} / null for moves without an analysis.
@@ -54,16 +55,32 @@ func _draw() -> void:
 			draw_rect(Rect2(x, mid_y, bar_w, -h), _GOTE)
 		var cls := String(e["classification"])
 		if cls == "questionable" or cls == "blunder":
-			var dot_y: float = clampf(mid_y - h + (-6.0 if h >= 0.0 else 6.0),
-				plot.position.y + 3.0, plot.end.y - 3.0)
-			draw_circle(Vector2(x + bar_w * 0.5, dot_y), 3.5,
-				_BLUNDER if cls == "blunder" else _QUESTIONABLE)
+			var dot_y: float = clampf(mid_y - h + (-_MARK_R - 3.0 if h >= 0.0 else _MARK_R + 3.0),
+				plot.position.y + _MARK_R, plot.end.y - _MARK_R)
+			_draw_mark(Vector2(x + bar_w * 0.5, dot_y), cls == "blunder")
 	draw_line(Vector2(plot.position.x, mid_y), Vector2(plot.end.x, mid_y), _MIDLINE, 1.0)
 	if _ply >= 1 and _ply <= n:
 		var cx: float = plot.position.x + step * (_ply - 1) + bar_w * 0.5
 		# Dark casing so the cursor stays visible over the pale bars.
 		draw_line(Vector2(cx, plot.position.y - 2.0), Vector2(cx, plot.end.y + 2.0), Color(0, 0, 0, 0.85), 6.0)
 		draw_line(Vector2(cx, plot.position.y - 2.0), Vector2(cx, plot.end.y + 2.0), _CURSOR, 2.5)
+
+# × and △ as in the text under the board: yellow and red dots alone look
+# the same to a colour-blind player.
+func _draw_mark(at: Vector2, blunder: bool) -> void:
+	var lines: Array[PackedVector2Array] = []
+	if blunder:
+		var d := Vector2(_MARK_R, _MARK_R) * 0.8
+		lines = [PackedVector2Array([at - d, at + d]),
+			PackedVector2Array([at + Vector2(d.x, -d.y), at + Vector2(-d.x, d.y)])]
+	else:
+		var top := at + Vector2(0, -_MARK_R)
+		lines = [PackedVector2Array([top, at + Vector2(_MARK_R, _MARK_R * 0.8),
+			at + Vector2(-_MARK_R, _MARK_R * 0.8), top])]
+	for line in lines:
+		draw_polyline(line, Color(0, 0, 0, 0.85), 5.0)
+	for line in lines:
+		draw_polyline(line, _BLUNDER if blunder else _QUESTIONABLE, 2.5)
 
 func _panel_box() -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()

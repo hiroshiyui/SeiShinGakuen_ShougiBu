@@ -57,7 +57,7 @@ func _set_shown(shown: bool) -> void:
 		visible = true
 	_tween = create_tween()
 	_tween.tween_method(_set_amount, float(_mat.get_shader_parameter("amount")),
-			1.0 if shown else 0.0, _FADE_SEC)
+			1.0 if shown else 0.0, Settings.anim(_FADE_SEC))
 	if not shown:
 		_tween.tween_callback(hide)
 

@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/game/Square.gd" id="1_sq"]
 [ext_resource type="PackedScene" path="res://scenes/game/PieceView.tscn" id="2_pv"]
@@ -17,6 +17,14 @@ corner_radius_top_left = 64
 corner_radius_top_right = 64
 corner_radius_bottom_right = 64
 corner_radius_bottom_left = 64
+
+[sub_resource type="StyleBoxFlat" id="3_last_border"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.1, 0.3, 0.72, 0.9)
 
 [node name="Square" type="Control"]
 custom_minimum_size = Vector2(48, 48)
@@ -60,6 +68,17 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.18, 0.45, 0.85, 0.38)
 mouse_filter = 2
+
+[node name="LastMoveBorder" type="Panel" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("3_last_border")
 
 [node name="CheckHint" type="ColorRect" parent="."]
 visible = false

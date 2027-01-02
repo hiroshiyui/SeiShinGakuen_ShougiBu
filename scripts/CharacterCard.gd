@@ -26,6 +26,8 @@ func _render() -> void:
 		return
 	_lvl_label.text = "Lv.%d" % profile.level
 	_name_label.text = profile.display_name
+	# The button's own text is empty, so TalkBack needs a name.
+	accessibility_name = "Lv.%d %s" % [profile.level, profile.display_name]
 	var tex: Texture2D = null
 	if profile.portrait_dir != "":
 		var path := profile.portrait_dir.path_join("neutral.webp")

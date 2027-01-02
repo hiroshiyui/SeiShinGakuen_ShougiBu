@@ -453,7 +453,7 @@ func _apply_safe_area() -> void:
 	# ReviewBanner is a root-level overlay outside Layout, so it must
 	# honour the status-bar / camera-cutout inset itself.
 	var insets: Rect2 = Settings.safe_area_insets(get_viewport_rect().size)
-	const BANNER_H := 56.0
+	const BANNER_H := 72.0
 	_review_banner.offset_top = insets.position.y
 	_review_banner.offset_bottom = insets.position.y + BANNER_H
 
@@ -992,7 +992,12 @@ func _refresh_all() -> void:
 		# Lead with the move just played (e.g. "☖3四歩") so the AI's
 		# reply can be read off the status line, not only the board tint.
 		var last := _last_move_text()
-		if last != "":
+		if in_check and not _game_over:
+			# The board marks check by colour alone; say it in words too.
+			# It takes the move number's place, as the line has no room
+			# for both.
+			_status.text = "%s王手！%sの手番" % [last + "　" if last != "" else "", mover]
+		elif last != "":
 			_status.text = "%s　%sの手番 (%d手目)" % [last, mover, ply]
 		else:
 			_status.text = "%s の手番 (%d手目)" % [mover, ply]
@@ -1066,6 +1071,8 @@ func _on_hand_tapped(kind: int, is_gote: bool) -> void:
 	_clear_selection()
 	var drops: Array = _core.legal_drops(kind)
 	if drops.is_empty():
+		_hand_view(is_gote).flash_invalid(kind)
+		Input.vibrate_handheld(20)
 		return
 	_sel_state = SelState.HAND
 	_sel_drop_kind = kind
@@ -1086,6 +1093,7 @@ func _try_select_board(key: Vector2i) -> void:
 		return
 	var moves: Array = _core.legal_moves_from(key.x, key.y)
 	if moves.is_empty():
+		_reject_tap(key)  # pinned, blocked, or no help against the check
 		return
 	_sel_state = SelState.BOARD
 	_sel_from = key

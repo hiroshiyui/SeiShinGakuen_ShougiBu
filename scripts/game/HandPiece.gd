@@ -4,6 +4,8 @@ signal pressed
 
 @onready var _piece_view: Control = $PieceView
 @onready var _count_label: Label = $CountLabel
+@onready var _selected_border: Panel = $SelectedBorder
+@onready var _invalid_flash: ColorRect = $InvalidFlash
 
 var kind: int = 0
 var count: int = 0:
@@ -19,11 +21,22 @@ func setup(p_kind: int, p_text: String, p_is_gote: bool) -> void:
 	_piece_view.text = p_text
 	_piece_view.is_gote = p_is_gote
 
+# A frame as well as the tint: yellow on the amber tray is hard to see,
+# and a tint alone says nothing to a colour-blind player.
 func set_selected(on: bool) -> void:
+	_selected_border.visible = on
 	if on:
 		modulate = Color(1.0, 0.9, 0.5)
 	else:
 		modulate = Color.WHITE
+
+# Same red "no" as Square.flash_invalid: this piece has no legal drop.
+func flash_invalid() -> void:
+	_invalid_flash.modulate.a = 1.0
+	_invalid_flash.visible = true
+	var tween := create_tween()
+	tween.tween_property(_invalid_flash, "modulate:a", 0.0, 0.3)
+	tween.tween_callback(_invalid_flash.hide)
 
 func _update_ui() -> void:
 	if _count_label:

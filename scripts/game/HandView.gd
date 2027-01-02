@@ -40,6 +40,8 @@ func render(core: Object) -> void:
 		_row.add_child(hp)
 		hp.setup(kind, PieceScript.kanji_for(kind, is_gote), is_gote != flipped)
 		hp.count = n
+		hp.accessibility_name = "%s 持ち駒 %s %d枚" % [
+				"後手" if is_gote else "先手", PieceScript.kanji_for(kind, is_gote), n]
 		
 		if kind == _selected_kind:
 			hp.set_selected(true)
@@ -51,6 +53,13 @@ func set_selected_kind(kind: int) -> void:
 
 func clear_selected_kind() -> void:
 	_selected_kind = -1
+
+func flash_invalid(kind: int) -> void:
+	for hp in _row.get_children():
+		# render() leaves the old pieces queued for deletion until the
+		# frame ends.
+		if not hp.is_queued_for_deletion() and hp.kind == kind:
+			hp.flash_invalid()
 
 func _on_piece_pressed(kind: int) -> void:
 	piece_tapped.emit(kind)

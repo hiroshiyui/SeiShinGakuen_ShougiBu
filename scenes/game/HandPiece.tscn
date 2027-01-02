@@ -1,4 +1,4 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/game/HandPiece.gd" id="1_hp"]
 [ext_resource type="PackedScene" path="res://scenes/game/PieceView.tscn" id="2_pv"]
@@ -10,10 +10,18 @@ border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
 border_color = Color(1, 0.9, 0.7, 1)
-corner_radius_top_left = 14
-corner_radius_top_right = 14
-corner_radius_bottom_right = 14
-corner_radius_bottom_left = 14
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="sel_border"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.45, 0.16, 0.02, 1)
 
 [node name="HandPiece" type="Control"]
 custom_minimum_size = Vector2(64, 72)
@@ -24,19 +32,41 @@ script = ExtResource("1_hp")
 [node name="PieceView" parent="." instance=ExtResource("2_pv")]
 layout_mode = 1
 
+[node name="InvalidFlash" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.9, 0.15, 0.1, 0.45)
+mouse_filter = 2
+
+[node name="SelectedBorder" type="Panel" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("sel_border")
+
 [node name="CountLabel" type="Label" parent="."]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -26.0
-offset_top = -6.0
-offset_right = 4.0
-offset_bottom = 22.0
+offset_left = -28.0
+offset_top = -8.0
+offset_right = 6.0
+offset_bottom = 24.0
 grow_horizontal = 0
 mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.97, 0.88, 1)
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 22
 theme_override_styles/normal = SubResource("count_badge")
 text = "2"
 horizontal_alignment = 1

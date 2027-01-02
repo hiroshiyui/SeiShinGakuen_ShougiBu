@@ -81,6 +81,7 @@ func _ready() -> void:
 		b.add_theme_font_size_override("font_size", 22)
 		b.pressed.connect(_on_level_pressed.bind(plies))
 		_level_row.add_child(b)
+		_style_selected_level(b)
 		_level_buttons[plies] = b
 	_level_row.move_child(_daily_btn, _level_row.get_child_count() - 1)
 	get_viewport().size_changed.connect(_refit_board)
@@ -92,6 +93,19 @@ func _ready() -> void:
 		return
 	var start: int = Settings.tsume_plies if _count(Settings.tsume_plies) > 0 else _first_level()
 	_open(start, _first_unsolved(start))
+
+# The theme's pressed look is only a shade darker than normal, which is
+# fine for a moment's touch but doesn't show which level is selected.
+# Same gold fill and frame as the selected card in CharacterPicker.
+func _style_selected_level(b: Button) -> void:
+	var box := b.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
+	box.bg_color = Color(0.55, 0.42, 0.12, 0.95)
+	box.border_color = Color(1, 0.85, 0.3, 1)
+	box.set_border_width_all(4)
+	for state: String in ["pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(state, box)
+	for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(state, Color(1, 0.97, 0.88, 1))
 
 func _load_problems() -> void:
 	for plies in LEVELS:
@@ -245,6 +259,8 @@ func _on_hand_tapped(kind: int) -> void:
 	_clear_selection()
 	var drops: Array = _core.legal_drops(kind)
 	if drops.is_empty():
+		_sente_hand.flash_invalid(kind)
+		Input.vibrate_handheld(20)
 		return
 	_sel_state = SelState.HAND
 	_sel_drop_kind = kind
@@ -264,6 +280,7 @@ func _try_select_board(key: Vector2i) -> void:
 		return
 	var moves: Array = _core.legal_moves_from(key.x, key.y)
 	if moves.is_empty():
+		_reject_tap(key)
 		return
 	_sel_state = SelState.BOARD
 	_sel_from = key

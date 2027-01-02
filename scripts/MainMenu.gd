@@ -164,6 +164,9 @@ func _refresh_opponent_label() -> void:
 			profile.display_name, profile.level, profile.strength_label]
 		_opponent_icon.texture = _round_portrait_icon(profile)
 	_opponent_icon.visible = _opponent_icon.texture != null
+	# The button's own text is empty (see OpponentContent), so TalkBack
+	# needs a name.
+	_opponent_btn.accessibility_name = "対戦相手 %s" % _opponent_name.text
 
 # Size of the generated icon texture. Twice the 48 px display size
 # (`OpponentIcon`'s minimum size) so it stays sharp on dense screens.
