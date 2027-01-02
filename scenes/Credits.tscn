@@ -117,6 +117,10 @@ K-P 型 NNUE 評価関数 + αβ 探索
 [color=#a4c8ff]Godot Engine 4.7.2[/color] (MIT)
 [color=#a4c8ff]godot-rust[/color] — Rust bindings for the Godot engine (MIT)
 
+[font_size=22][b]音楽・効果音[/b][/font_size]
+「Welcome to the Shogi Club」ほか全 7 曲と効果音: 自作 (GPL-3.0-or-later)
+楽器の音色: [color=#a4c8ff]FluidR3 GM[/color] (MIT) — Frank Wen 氏
+
 [font_size=22][b]フォント[/b][/font_size]
 [color=#a4c8ff]Noto Serif JP[/color] (SIL OFL 1.1) — Google Noto Project
 [color=#a4c8ff]M PLUS 2 Regular[/color] (SIL OFL 1.1) — coz-m / MPLUS_FONTS

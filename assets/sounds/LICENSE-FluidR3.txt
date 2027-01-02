@@ -1,5 +1,6 @@
-promote.wav, check.wav and checkmate.wav are played with instrument samples
-from the FluidR3 GM soundfont, which has this licence:
+promote.wav, check.wav and checkmate.wav, and all the music in assets/music/,
+are played with instrument samples from the FluidR3 GM soundfont, which has
+this licence:
 
 Copyright (c) 2000-2002, 2008 Frank Wen <getfrank@gmail.com>
 

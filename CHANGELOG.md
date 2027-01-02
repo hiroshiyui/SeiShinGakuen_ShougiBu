@@ -27,6 +27,8 @@ All notable changes to this project. Format follows
 
 ### Changed
 - クレジット画面の見出しの帯を、下の本文と同じ角丸にした。
+- クレジットに、音楽・効果音と、楽器の音色に使ったサウンドフォント
+  FluidR3 GM を載せた。
 
 ## [1.4.0] — 2027-01-02
 
