@@ -11,6 +11,7 @@ const SCENE_MUSIC := {
 	# 棋譜検討: the list and the board.
 	"res://scenes/KifuLibrary.tscn": "review",
 	"res://scenes/KifuReviewer.tscn": "review",
+	"res://scenes/Credits.tscn": "credits",
 	# A short visit from the title (first launch) or from settings.
 	"res://scenes/AvatarPicker.tscn": KEEP_MUSIC,
 }

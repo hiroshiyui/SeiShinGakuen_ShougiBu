@@ -79,13 +79,13 @@ func _test_screens() -> void:
 		_player.playing and _sound._music_playing == "settings"
 		and is_equal_approx(_player.volume_linear, 1.0))
 	settings.free()
-	var credits := await _open("res://scenes/Credits.tscn")
+	var silent := await _open("res://scenes/CharacterPicker.tscn")
 	await _wait(_sound.MUSIC_FADE_OUT_SEC / 2)
 	_check("a screen without music fades it out gradually",
 		_player.playing and _player.volume_linear > 0.1 and _player.volume_linear < 0.9)
 	await _wait(_sound.MUSIC_FADE_OUT_SEC / 2 + 0.3)
 	_check("and then stops it", not _player.playing)
-	credits.free()
+	silent.free()
 
 func _test_switch() -> void:
 	_settings.music_enabled = false
@@ -125,7 +125,7 @@ func _test_jingle() -> void:
 	await _wait(_sound.MUSIC_FADE_OUT_SEC + 0.3)
 
 func _test_loop() -> void:
-	for track in ["title", "settings", "game", "tsume", "review"]:
+	for track in ["title", "settings", "game", "tsume", "review", "credits"]:
 		var stream: AudioStreamOggVorbis = load("res://assets/music/%s.ogg" % track)
 		_player.stream = stream
 		_player.play(stream.get_length() - 0.5)

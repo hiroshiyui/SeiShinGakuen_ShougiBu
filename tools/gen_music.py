@@ -610,6 +610,130 @@ REVIEW_MIX = {
     "bass":     (32, -8.0,  0.00, 0.10),
 }
 
+# --- クレジット: "Hello, and Thank You!" -------------------------------------------
+#
+# Only a piano and a violin, F major, 120 beats a minute with a little bounce.
+# The hook, a wave and a bow:
+#
+#     Hel- lo----  and  Thank | you
+#     C5   F5      F5   A5    | G5
+#
+# It is a curtain call: in the fourth eight bars the other themes come back one
+# by one, all in major now: settings, title, 詰将棋, game.
+
+CREDITS_INTRO = "F | Gm7 | Am7 | C7"
+CREDITS_BODY = """
+    F | C/E | Dm7 | Am7 | Bbmaj7 | Am7 | Gm7 | C7 |
+    F | C/E | Dm7 | Am7 | Bbmaj7 | C7 | F | F7 |
+    Bbmaj7 | C7 | Am7 | Dm7 | Gm7 | C7 | Fmaj7 | F7 |
+    Bbmaj7 | C7 | Fmaj7 | C/E | Dm7 | Am7 | Gm7 | C7 |
+    F | C/E | Dm7 | Cm7 F7 | Bbmaj7 | C7 | F | C7
+"""
+HELLO = """
+    C5:.5 F5:1.5 r:.5 F5:.5 A5:1 | G5:2 r:2 |
+    D5:.5 F5:1.5 r:.5 G5:.5 A5:1 | C6:2 r:2 |
+"""
+CREDITS_VIOLIN = HELLO + """
+    D6:1 C6:.5 A5:.5 C6:1 A5:1 | G5:1 A5:.5 G5:.5 E5:2 |
+    F5:1 G5:.5 A5:.5 G5:1 D5:1 | E5:.5 F5:.5 G5:1 r:2 |
+""" + REST8 + """
+    D5:3 F5:1 | E5:3 G5:1 | A5:2 G5:1 E5:1 | F5:3 r:1 |
+    Bb5:2 A5:1 G5:1 | G5:1 A5:.5 G5:.5 E5:2 | F5:1 A5:1 C6:2 | A5:1 G5:1 F5:1 Eb5:1 |
+
+    r:4 | r:4 | A5:1.5 C6:1.5 D6:.5 C6:.5 | C6:1 A5:1 G5:2 |
+    r:4 | r:4 | A5:2 Bb5:1.5 A5:.5 | G5:3 r:1 |
+""" + HELLO + """
+    D6:1 C6:.5 A5:.5 C6:1 D6:1 | C6:1 Bb5:.5 A5:.5 G5:1 E5:1 |
+    F5:.5 A5:.5 C6:3 | r:4 |
+"""
+# The violin stands back while the piano has the tune.
+CREDITS_VIOLIN_LOW = REST8 + """
+    A4:4 | G4:4 | A4:4 | C5:4 | D5:4 | C5:2 Bb4:2 | A4:3 r:1 | r:4 |
+""" + REST8 + REST8 + REST8
+# The right hand answers the violin, and leads in the second eight bars.
+CREDITS_RIGHT = """
+    r:4 | r:2 E5:.5 G5:.5 C6:1 | r:4 | r:2 C6:.5 A5:.5 E5:1 |
+    r:4 | r:4 | r:4 | r:2 C5:.5 D5:.5 E5:.5 G5:.5 |
+""" + HELLO + """
+    D6:1 C6:.5 A5:.5 F5:1 G5:1 | A5:1 G5:.5 F5:.5 G5:1 E5:1 |
+    F5:3 r:1 | F5:.5 A5:.5 C6:.5 A5:.5 F5:1 r:1 |
+""" + REST8 + """
+    r:1.5 D5:.5 F5:1.5 E5:.5 | G5:3 r:1 | r:4 | r:4 |
+    D5:1.5 E5:.5 G5:.5 A5:.5 G5:1 | A5:3 r:1 | r:4 | r:4 |
+
+    r:4 | r:2 E5:.5 G5:.5 C6:1 | r:4 | r:4 |
+    r:4 | r:4 | r:4 | r:1 C5:.5 D5:.5 E5:.5 G5:.5 C6:1 |
+"""
+CREDITS_RIGHT_INTRO = """
+    C5:.5 F5:1.5 r:2 | D5:.5 G5:1.5 r:2 | E5:.5 A5:1.5 r:2 |
+    C6:.5 A5:.5 G5:.5 E5:.5 D5:.5 E5:.5 G5:1 |
+"""
+
+# FluidR3's piano is not even: some samples are up to 7 dB softer than the next
+# ones. (highest note of the range, dB to add with the finger.)
+PIANO_TOUCH = [(62, -1), (66, 5), (70, -1.5), (76, 3), (84, 4), (127, 0)]
+
+
+def even_touch(notes):
+    def touch(note):
+        return 10 ** (next(db for top, db in PIANO_TOUCH if note <= top) / 33)
+    return [(at, note, velocity * touch(note), hold) for at, note, velocity, hold in notes]
+
+
+def piano_left(chords, flowing):
+    """Bass and chord in turn, or broken chords in the bars in `flowing`."""
+    notes = []
+    bars = [bar.split() for bar in chords.split("|")]
+    for index, bar in enumerate(bars):
+        at = index * BEATS
+        if index in flowing:
+            low, voices = CHORDS[bar[0]]
+            voices = [pitch(n) for n in voices.split()]
+            notes.append((at, pitch(low), 62, 3.5))
+            notes += [(at + step / 2, voices[finger], (54, 42, 48, 46)[step % 4], 1)
+                      for step, finger in enumerate((0, 1, 2, 3, 1, 2, 3, 2)) if step]
+            continue
+        for half in (0, 1):
+            name = bar[half * len(bar) // 2]
+            low, voices = CHORDS[name]
+            bass = pitch(low)
+            if half and len(bar) == 1:
+                bass += 8 if "/" in name else 7  # the other leg
+            notes.append((at + 2 * half, bass, 66 - 6 * half, 0.9))
+            notes += [(at + 2 * half + 1, pitch(n), 50, 0.45) for n in voices.split()[1:]]
+    return notes, len(bars)
+
+
+def credits_theme():
+    """{part: notes} for the intro and for the body, and their bars."""
+    intro, body = {}, {}
+    left, intro_bars = piano_left(CREDITS_INTRO, ())
+    intro["piano left"] = even_touch(left)
+    intro["piano right"] = even_touch(line(CREDITS_RIGHT_INTRO, 70)[0])
+    left, body_bars = piano_left(CREDITS_BODY, range(16, 32))
+    body["piano left"] = even_touch(left)
+    for name, text, velocity in (("violin", CREDITS_VIOLIN, 82),
+                                 ("violin low", CREDITS_VIOLIN_LOW, 64),
+                                 ("piano right", CREDITS_RIGHT, 72)):
+        body[name], bars = line(text, velocity)
+        assert bars == body_bars, f"{name} has {bars} bars, not {body_bars}"
+    # The piano plays softly along with the violin, which needs a moment to
+    # speak. For the same reason the violin starts a tenth of a beat early.
+    body["piano right"] = even_touch(
+        body["piano right"] + [(at, note, 46, hold) for at, note, _, hold in body["violin"]])
+    for name in ("violin", "violin low"):
+        body[name] = [(at - 0.1, note, velocity, hold + 0.1)
+                      for at, note, velocity, hold in body[name]]
+    return intro, intro_bars, body, body_bars
+
+
+CREDITS_MIX = {
+    "violin":      (40, 0.0,   0.15, 0.50),
+    "piano right": (0, 0.0,   -0.10, 0.35),
+    "violin low":  (40, -8.0,  0.25, 0.55),
+    "piano left":  (0, -5.0,  -0.20, 0.35),
+}
+
 # --- 対局終了: a jingle, "The Game Is Over" --------------------------------------
 #
 # Played once, for every result, so it is cheerful but does not cheer. Back to
@@ -656,6 +780,7 @@ TRACKS = {
     "game": (game_theme, GAME_MIX, 1000, 0.5, -30.0),
     "tsume": (tsume_theme, TSUME_MIX, 900, 0.5, -30.0),
     "review": (review_theme, REVIEW_MIX, 850, 0.5, -27.0),
+    "credits": (credits_theme, CREDITS_MIX, 500, 0.56, -22.0),
     "game_over": (game_over_jingle, GAME_OVER_MIX, 600, 0.57, -25.0),
 }
 
