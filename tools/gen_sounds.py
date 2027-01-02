@@ -1,72 +1,142 @@
-import math
-import struct
-import wave
-import os
-import random
+#!/usr/bin/env python3
+"""Synthesise the wooden sound effects: click, move and capture.
 
-def generate_elegant_tuplet(filename, duration, notes, volume=0.5, instrument_type="koto"):
-    sample_rate = 44100
-    num_samples = int(duration * sample_rate)
-    
-    with wave.open(filename, 'w') as f:
+    ./tools/gen_sounds.py              # rewrite them in assets/sounds/
+    ./tools/gen_sounds.py --out DIR    # write somewhere else, to compare
+
+No recordings are used. promote, check and checkmate have instruments in
+them and come from gen_midi_sounds.py.
+
+Needs numpy. The output is the same on every run (fixed random seeds), so
+the files can always be made again from this script.
+
+How it works: a struck object rings at a few fixed frequencies ("modes"),
+each dying away at its own speed. strike() hits such a set of modes with a
+very short push and a little noise. A shogi board is a thick, soft block
+with many low, quickly dying modes; the piece is small and hard.
+
+Keep the cues short: an earlier set of 1-2 s koto phrases was dropped
+because it got in the way of the game.
+"""
+
+import argparse
+import wave
+from pathlib import Path
+
+import numpy as np
+
+RATE = 44100
+OUT = Path(__file__).resolve().parent.parent / "assets" / "sounds"
+
+# (frequency in Hz, level, seconds to fall to 1/e)
+BOARD = [(236, 0.35, .032), (412, 0.50, .030), (655, 0.75, .026), (930, 0.90, .022),
+         (1290, 1.00, .019), (1780, 1.00, .015), (2450, 0.90, .011), (3350, 0.70, .008)]
+# The piece itself: small and hard, so high and gone at once.
+PIECE = [(2900, 0.80, .009), (4300, 0.80, .007), (6100, 0.60, .005)]
+
+
+def seconds(t: float) -> int:
+    return int(round(t * RATE))
+
+
+def convolve(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    n = len(a) + len(b) - 1
+    return np.fft.irfft(np.fft.rfft(a, n) * np.fft.rfft(b, n), n)
+
+
+def strike(modes, length, rng, contact=0.00025, noise=0.5, pitch=1.0, ring=1.0):
+    """Hit `modes`. A longer `contact` (s) is a softer, duller hit."""
+    t = np.arange(seconds(length)) / RATE
+    body = np.zeros_like(t)
+    for freq, level, decay in modes:
+        # No two hits on wood are the same: nudge each mode a little.
+        f = freq * pitch * (1 + rng.uniform(-0.003, 0.003))
+        body += level * np.exp(-t / (decay * ring)) * np.sin(2 * np.pi * f * t)
+    push = np.sin(np.pi * np.arange(seconds(contact)) / seconds(contact))
+    push /= push.sum()
+    grit = rng.standard_normal(seconds(0.006)) * np.exp(-np.arange(seconds(0.006)) / seconds(0.0012))
+    grit *= noise / np.sqrt(np.sum(grit ** 2))
+    hit = convolve(body, push) + 0.5 * convolve(body, grit)[: len(body) + len(push) - 1]
+    return hit[: len(t)]
+
+
+def mix(length, *parts):
+    """Lay (start, gain, samples) on top of each other."""
+    out = np.zeros(seconds(length))
+    for start, gain, samples in parts:
+        at = seconds(start)
+        n = min(len(samples), len(out) - at)
+        out[at: at + n] += gain * samples[:n]
+    return out
+
+
+def room(dry, rng, level=0.10, size=0.035):
+    """A quiet, small clubroom around the sound."""
+    n = seconds(size * 4)
+    tail = rng.standard_normal(n) * np.exp(-np.arange(n) / seconds(size))
+    tail = np.convolve(tail, np.ones(6) / 6, mode="same")  # soft walls
+    tail[: seconds(0.004)] = 0
+    tail /= np.sqrt(np.sum(tail ** 2))
+    return dry + level * convolve(dry, tail)[: len(dry)]
+
+
+def finish(x, loudness, peak=0.75):
+    """Scale so that the loudest 30 ms have this RMS, then fade the end."""
+    x = x - x.mean()
+    win = seconds(0.03)
+    power = np.convolve(np.pad(x ** 2, (0, win)), np.ones(win) / win, mode="valid")
+    x = x * loudness / np.sqrt(power.max())
+    top = np.abs(x).max()
+    if top > peak:
+        x = x * peak / top
+    fade = min(seconds(0.03), len(x) // 4)
+    x[-fade:] *= np.linspace(1, 0, fade) ** 2
+    return x
+
+
+def snap(rng, length=0.2, **kw):
+    """パチッ: a piece set down hard on the board."""
+    return mix(length, (0, 1.0, strike(BOARD, length, rng, **kw)),
+               (0, 0.90, strike(PIECE, 0.05, rng, contact=0.0001, noise=0.8)),
+               # The back edge lands just after the front edge.
+               (0.011, 0.30, strike(BOARD, length, rng, pitch=1.12, ring=0.7)))
+
+
+def click(rng):
+    # Buttons: a fingernail on wood. Heard all the time, so barely there.
+    return finish(strike(PIECE + BOARD[3:6], 0.06, rng, contact=0.0002, pitch=0.8, ring=0.6), 0.055)
+
+
+def move(rng):
+    return finish(room(snap(rng), rng), 0.12)
+
+
+def capture(rng):
+    # The taken piece is knocked away first, then ours lands, a bit heavier.
+    return finish(room(mix(0.28, (0, 0.50, strike(PIECE + BOARD[4:], 0.06, rng, pitch=0.85, ring=1.4)),
+                           (0.070, 1.0, snap(rng, pitch=0.90, ring=1.15))), rng), 0.16)
+
+
+SOUNDS = [click, move, capture]
+
+
+def write_wav(path: Path, samples: np.ndarray) -> None:
+    with wave.open(str(path), "wb") as f:
         f.setnchannels(1)
         f.setsampwidth(2)
-        f.setframerate(sample_rate)
-        
-        for i in range(num_samples):
-            t = float(i) / sample_rate
-            val = 0.0
-            
-            for freq, start_time, note_vol in notes:
-                if t < start_time: continue
-                dt = t - start_time
-                
-                # Base tone + Harmonics
-                n_val = math.sin(2.0 * math.pi * freq * dt)
-                n_val += 0.4 * math.sin(2.0 * math.pi * freq * 2.01 * dt)
-                n_val += 0.2 * math.sin(2.0 * math.pi * freq * 3.0 * dt)
-                
-                if instrument_type == "shamisen":
-                    # Snappier attack and slight buzz
-                    n_val += (random.random() * 2.0 - 1.0) * 0.05 * math.exp(-40.0 * dt)
-                    decay_rate = 12.0
-                else:
-                    # Softer Koto decay
-                    decay_rate = 8.0
-                
-                # Elegant Envelope
-                attack = 0.004
-                if dt < attack:
-                    env = dt / attack
-                else:
-                    env = math.exp(-decay_rate * dt)
-                
-                val += n_val * note_vol * env
+        f.setframerate(RATE)
+        f.writeframes(np.round(samples * 32767).astype("<i2").tobytes())
+    print(f"{path.name:14} {len(samples) / RATE:.2f} s  peak {np.abs(samples).max():.2f}")
 
-            final_val = val * volume
-            # Soft clipping
-            final_val = max(-1.0, min(1.0, final_val))
-            sample = int(final_val * 32767)
-            f.writeframes(struct.pack('h', sample))
 
-# 1. Move: A slightly higher but still warm and subtle Koto doublet
-move_notes = [(164.81, 0.0, 0.4), (246.94, 0.08, 0.2)] # E3 -> B3
-generate_elegant_tuplet('assets/sounds/move.wav', 0.5, move_notes, volume=0.2, instrument_type="koto")
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--out", type=Path, default=OUT, help="folder to write to")
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    for seed, make in enumerate(SOUNDS, start=1):
+        write_wav(args.out / f"{make.__name__}.wav", make(np.random.default_rng(seed)))
 
-# 2. Capture: A warm Shamisen doublet at lower frequency
-cap_notes = [(110.0, 0.0, 1.0), (146.83, 0.08, 0.8)] # A2 -> D3
-generate_elegant_tuplet('assets/sounds/capture.wav', 0.5, cap_notes, volume=0.35, instrument_type="shamisen")
 
-# 3. Promote: A very warm, low Koto triplet ripple
-prom_notes = [(98.0, 0.0, 0.4), (130.81, 0.07, 0.3), (164.81, 0.14, 0.2)] # G2 -> C3 -> E3
-generate_elegant_tuplet('assets/sounds/promote.wav', 1.0, prom_notes, volume=0.2, instrument_type="koto")
-
-# 4. Check: A deep, resonant Koto tuplet
-check_notes = [(82.41, 0.0, 0.8), (110.0, 0.1, 0.6), (82.41, 0.25, 0.5)] # E2 -> A2 -> E2
-generate_elegant_tuplet('assets/sounds/check.wav', 1.2, check_notes, volume=0.4, instrument_type="koto")
-
-# 5. Checkmate: A solemn Shamisen/Koto phrase (descending)
-mate_notes = [(220, 0.0, 0.8), (164.81, 0.2, 0.7), (110, 0.5, 0.6)] # A3 -> E3 -> A2
-generate_elegant_tuplet('assets/sounds/checkmate.wav', 2.0, mate_notes, volume=0.5, instrument_type="shamisen")
-
-print("Subtle tuplet-based Japanese instrumental sounds generated.")
+if __name__ == "__main__":
+    main()

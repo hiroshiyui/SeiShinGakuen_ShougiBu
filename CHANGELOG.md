@@ -8,6 +8,11 @@ All notable changes to this project. Format follows
 
 ## [Unreleased]
 
+### Changed
+- 効果音をすべて自作のものに入れ替えた。駒を指す・取る音は、盤に打つ
+  木の音になった。成りは琴、王手は拍子木と三味線、詰みは拍子木と琴と
+  太鼓で鳴る。借りていた第三者の効果音は、もう同梱していない。
+
 ## [1.3.2] — 2027-01-01
 
 ### Fixed

@@ -138,6 +138,15 @@ Font subsets (re-run after touching UI strings):
 ./tools/build_font_subsets.py
 ```
 
+Sound effects (never add borrowed samples: change the script and re-run
+it). click / move / capture are synthesised; promote / check / checkmate
+are MIDI scores played by TiMidity++ with the MIT-licensed FluidR3 GM
+soundfont (needs numpy, `timidity`, `fluid-soundfont-gm`):
+
+```bash
+./tools/gen_sounds.py && ./tools/gen_midi_sounds.py
+```
+
 APK export: [`docs/android-build.md`](./docs/android-build.md).
 
 Linux x86_64 AppImage (needs podman):
