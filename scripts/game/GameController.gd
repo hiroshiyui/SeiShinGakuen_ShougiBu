@@ -208,6 +208,7 @@ func _ready() -> void:
 		return
 	_core = ClassDB.instantiate("ShogiCore")
 	_lan = NetSession.in_game
+	_play_music("game")
 	_load_ai_if_needed()
 	_resumed = not Settings.resume_packed.is_empty() or Settings.resume_sfen != ""
 	if not Settings.resume_packed.is_empty():
@@ -1324,11 +1325,16 @@ func _check_end_state() -> void:
 			var winner := "後手" if ai_is_gote else "先手"
 			_end_game("入玉宣言 — %s の勝ち" % winner, "入玉勝ち", winner)
 
+# A LAN game has no music: the players sit together and would hear each
+# other's phone.
+func _play_music(track: String) -> void:
+	SoundManager.play_music("" if _lan else track)
+
 # `winner` is "先手" / "後手", or "" for a draw.
 func _end_game(text: String, terminator: String, winner: String = "") -> void:
 	_game_over = true
 	# No cheerful jingle for a game that was broken off (中断).
-	SoundManager.play_music("game_over" if terminator != "" else "")
+	_play_music("game_over" if terminator != "" else "")
 	# The peer can end the game while one of our questions is open; its
 	# answer no longer means anything.
 	_pending_move = {}
@@ -1539,7 +1545,7 @@ func _reset_game() -> void:
 	_ai_evals.clear()
 	_core.reset_starting()
 	_game_over = false
-	SoundManager.play_music("game")
+	_play_music("game")
 	_result_recorded = false
 	_resumed = false
 	_gameover_terminator = ""

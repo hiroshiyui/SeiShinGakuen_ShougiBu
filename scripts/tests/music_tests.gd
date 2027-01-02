@@ -4,7 +4,11 @@ extends SceneTree
 # headless:
 #   godot --headless -s res://scripts/tests/music_tests.gd --path .
 #
-# Saves nothing: it sets Settings.music_enabled without the setter.
+# It sets Settings.music_enabled without the setter, which would save it, and
+# the game screen gets its own save files.
+
+const _SAVE := "user://music_test_save.cfg"
+const _PREFS := "user://music_test_prefs.cfg"
 
 var _fails: int = 0
 var _sound: Node
@@ -18,6 +22,8 @@ func _main() -> void:
 	_sound = root.get_node("SoundManager")
 	_settings = root.get_node("Settings")
 	_player = _sound._music
+	_settings._set_storage_paths_for_test(_SAVE, _PREFS)
+	_settings.mode = _settings.Mode.H_VS_H
 	_settings.music_enabled = true
 	_settings.avatar_prompted = true  # or the title opens the avatar picker
 
@@ -26,6 +32,11 @@ func _main() -> void:
 	await _test_switch()
 	await _test_loop()
 	await _test_jingle()
+	await _test_game()
+
+	for path: String in [_SAVE, _PREFS]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
 
 	if _fails > 0:
 		push_error("FAILED %d check(s)" % _fails)
@@ -71,6 +82,14 @@ func _test_screens() -> void:
 		_player.playing and _sound._music_playing == "title"
 		and _player.get_playback_position() > 1.0)
 	avatars.free()
+	var before := _player.get_playback_position()
+	var picker := await _open("res://scenes/CharacterPicker.tscn")
+	await _wait(0.5)
+	_check("the opponent picker lets it go on at full volume",
+		_player.playing and _sound._music_playing == "title"
+		and is_equal_approx(_player.volume_linear, 1.0)
+		and _player.get_playback_position() > before)
+	picker.free()
 	var settings := await _open("res://scenes/SettingsScreen.tscn")
 	_check("settings fades the title theme out first",
 		_player.playing and _sound._music_playing == "title")
@@ -79,13 +98,13 @@ func _test_screens() -> void:
 		_player.playing and _sound._music_playing == "settings"
 		and is_equal_approx(_player.volume_linear, 1.0))
 	settings.free()
-	var silent := await _open("res://scenes/CharacterPicker.tscn")
+	var lobby := await _open("res://scenes/NetworkLobby.tscn")
 	await _wait(_sound.MUSIC_FADE_OUT_SEC / 2)
-	_check("a screen without music fades it out gradually",
+	_check("the LAN lobby fades the music out gradually",
 		_player.playing and _player.volume_linear > 0.1 and _player.volume_linear < 0.9)
 	await _wait(_sound.MUSIC_FADE_OUT_SEC / 2 + 0.3)
 	_check("and then stops it", not _player.playing)
-	silent.free()
+	lobby.free()
 
 func _test_switch() -> void:
 	_settings.music_enabled = false
@@ -123,6 +142,25 @@ func _test_jingle() -> void:
 		_player.playing and _sound._music_playing == "game")
 	_sound.play_music("")
 	await _wait(_sound.MUSIC_FADE_OUT_SEC + 0.3)
+
+func _test_game() -> void:
+	var net: Node = root.get_node("NetSession")
+	var game := await _open("res://scenes/Main.tscn")
+	_check("a game has its theme", _player.playing and _sound._music_playing == "game")
+	game.free()
+
+	net.in_game = true
+	game = await _open("res://scenes/Main.tscn")
+	await _wait(_sound.MUSIC_FADE_OUT_SEC + 0.3)
+	_check("a LAN game is silent", game._lan and not _player.playing)
+	game._end_game("引き分け", "千日手")
+	await _wait(0.3)
+	_check("it ends without the jingle", not _player.playing)
+	game._reset_game()
+	await _wait(0.3)
+	_check("and a rematch is silent too", not _player.playing)
+	game.free()
+	net.close()
 
 func _test_loop() -> void:
 	for track in ["title", "settings", "game", "tsume", "review", "credits"]:

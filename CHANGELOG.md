@@ -11,6 +11,7 @@ All notable changes to this project. Format follows
 ### Added
 - タイトル画面にテーマ曲「Welcome to the Shogi Club」がついた。笛と琴と
   ギターの、のんびりした自作の曲。始まりと終わりは、ゆっくりフェードする。
+  対局相手を選ぶ画面でも、そのまま流れ続ける。
 - 設定画面にも自作の曲「Prepare Myself」がついた。カリンバと
   クラリネットの、ゆっくりした静かな曲。
 - 対局画面にも自作の曲「Let's Play the Game」がついた。尺八と琴の、
@@ -24,6 +25,8 @@ All notable changes to this project. Format follows
 - 対局が終わると、曲が静かに消えて、短いジングル「The Game Is Over」が
   一度だけ鳴る。
 - 設定に「音楽」のスイッチを追加。効果音とは別に消せる。
+- 通信対戦では、おたがいのじゃまにならないよう、待ち合わせの画面でも
+  対局中も曲を流さない。効果音は鳴る。
 
 ### Changed
 - クレジット画面の見出しの帯を、下の本文と同じ角丸にした。

@@ -5,8 +5,12 @@ extends Node
 # is not listed is silent.
 const SCENE_MUSIC := {
 	"res://scenes/MainMenu.tscn": "title",
+	# A side trip from the title: its theme goes on. NetworkLobby is left out
+	# on purpose: LAN players sit together, and two phones would clash.
+	"res://scenes/CharacterPicker.tscn": "title",
 	"res://scenes/SettingsScreen.tscn": "settings",
-	"res://scenes/Main.tscn": "game",
+	# GameController asks for "game" itself, unless it is a LAN game.
+	"res://scenes/Main.tscn": KEEP_MUSIC,
 	"res://scenes/TsumeShogi.tscn": "tsume",
 	# 棋譜検討: the list and the board.
 	"res://scenes/KifuLibrary.tscn": "review",

@@ -124,7 +124,9 @@ at a time, so that the user can tell what each one did.
 3. Add the scene to `SCENE_MUSIC` in `scripts/autoload/SoundManager.gd`.
    Scenes with the same track share it without a restart. `SoundManager`
    fades every track in and out, so do not write fades into the score. For an
-   event inside a scene, call `SoundManager.play_music("<track>")` there.
+   event inside a scene, call `SoundManager.play_music("<track>")` there; in
+   `GameController` use `_play_music()`, which keeps LAN games silent. The
+   user wants no music in 通信対戦, lobby included.
 4. Run `check_track.py <track>` again (it also reads the `.import` file) and
    `scripts/tests/music_tests.gd`.
 5. Build, install and launch with `./tools/build_all.sh`, as after any change.

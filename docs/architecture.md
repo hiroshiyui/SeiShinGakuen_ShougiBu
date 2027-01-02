@@ -471,7 +471,8 @@ Test with `scripts/tests/net_tests.gd` (two sessions over loopback) and
   needs `loop=true` and the `loop_offset` that the script prints.
   `SoundManager.SCENE_MUSIC` says which scene plays which track; code can
   also ask for one with `play_music()`, as `GameController._end_game` does
-  for the `game_over` jingle, which keeps `loop=false`.
+  for the `game_over` jingle, which keeps `loop=false`. 通信対戦 has no
+  music, in the lobby or in the game, because the players sit together.
   `Settings.music_enabled` (音楽) turns music off apart from the sound
   effects. The `/compose-theme-music` skill has the whole procedure.
 - **New visual asset (ComfyUI output, illustrations, icons)** — drop
