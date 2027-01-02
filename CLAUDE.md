@@ -96,6 +96,10 @@ Godot is not on PATH — always invoke by full path.
 ~/.local/bin/Godot_v4.7.2-stable_linux.x86_64 \
   --headless -s res://scripts/tests/game_screen_tests.gd --path .
 
+# GDScript tests (theme music — which screen plays what, 音楽 switch, loop)
+~/.local/bin/Godot_v4.7.2-stable_linux.x86_64 \
+  --headless -s res://scripts/tests/music_tests.gd --path .
+
 # Headless random-move LAN opponent for testing against a phone
 # (`-- host`, `-- join`, or `-- join addr=<phone ip>`; add `drop` to
 # test the reconnect, `rematch` to ask for 再戦 after each game,
@@ -151,6 +155,14 @@ soundfont (needs numpy, `timidity`, `fluid-soundfont-gm`):
 ./tools/gen_sounds.py && ./tools/gen_midi_sounds.py
 ```
 
+Theme music (scores in the script, same soundfont, plus ffmpeg; writes
+`assets/music/<track>.ogg` for the game and `<track>.mid` as the score; the
+`/compose-theme-music` skill covers writing, checking and wiring a track):
+
+```bash
+./tools/gen_music.py
+```
+
 APK export: [`docs/android-build.md`](./docs/android-build.md).
 
 Linux x86_64 AppImage (needs podman):
@@ -178,7 +190,7 @@ Details and gotchas: [`docs/linux-build.md`](./docs/linux-build.md).
   filetype: `textures/` (piece + board wood grain), `backgrounds/`
   (gutter / full-screen decoration), `ui/` (icons, buttons),
   `branding/` (title / splash / logo), `characters/{teachers,students}/`
-  (将棋部 character portraits), `sounds/`, `fonts/`, `themes/`.
+  (将棋部 character portraits), `sounds/`, `music/`, `fonts/`, `themes/`.
   Prefer `.webp` for photographic / AI-generated imagery (smaller APK
   than PNG at equivalent quality); use `.png` only when lossless edges
   matter (pixel-art icons). Commit the source image *and* its Godot

@@ -282,6 +282,10 @@ Android 初期セットアップ（NDK の入手、キーストア生成、`expo
 - 成り・王手・詰みの音は、自作の MIDI（[`tools/gen_midi_sounds.py`](./tools/gen_midi_sounds.py)）を TiMidity++ で演奏した。
   楽器の音色には、サウンドフォント FluidR3 GM（Frank Wen 氏、[MIT License](./assets/sounds/LICENSE-FluidR3.txt)）を使っている。
 
+音楽（[`assets/music/`](./assets/music/)）も自作（GPL-3.0-or-later）。楽譜は [`tools/gen_music.py`](./tools/gen_music.py) にあり、
+成り・王手・詰みの音と同じ TiMidity++ と FluidR3 GM で演奏した。ゲームで流れる Ogg Vorbis（`.ogg`）のほかに、
+楽譜として MIDI（`.mid`、APK には含まれない）も置いてある。
+
 AI の評価関数 `models/nnue_kp256.nnue`（K-P 型 NNUE、約 0.9 MB）と思考エンジン `native/dojo_engine/` は、姉妹プロジェクト
 [ShogiDojo](https://github.com/hiroshiyui/ShogiDojo/)（GPL-3.0-or-later）から写したもので、本リポジトリと同じ
 GPL-3.0-or-later で配布する。探索は [やねうら王](https://github.com/yaneurao/YaneuraOu)（やねうらお 氏ほか、GPLv3）に、

@@ -159,6 +159,7 @@ $G --headless -s res://scripts/tests/tsume_tests.gd --path .         # every 詰
 $G --headless -s res://scripts/tests/net_tests.gd --path .           # 通信対戦: host / guest on loopback, reconnect, discovery
 $G --headless -s res://scripts/tests/scroll_tests.gd --path .        # swipe and tap on every scrolling screen
 $G --headless -s res://scripts/tests/background_tests.gd --path .    # random backgrounds: no recent repeats
+$G --headless -s res://scripts/tests/music_tests.gd --path .         # theme music: screens, 音楽 switch, loop
 $G --headless -s res://scripts/tests/game_screen_tests.gd --path .   # last-move marker in review, result in the status line
 ```
 

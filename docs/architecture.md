@@ -464,6 +464,14 @@ Test with `scripts/tests/net_tests.gd` (two sessions over loopback) and
   every run, so commit the `.wav` and its `.import` together with the
   script. `SoundManager.play("<name>")` loads
   `assets/sounds/<name>.ogg` or `.wav`, and looks for `.ogg` first.
+- **New or changed theme music** — the scores are in
+  [`tools/gen_music.py`](../tools/gen_music.py), which renders
+  `assets/music/<track>.ogg` with the same soundfont, and saves the score
+  as `<track>.mid` (not in the APK). The `.import` file
+  needs `loop=true` and the `loop_offset` that the script prints.
+  `SoundManager.SCENE_MUSIC` says which scene plays which track, and
+  `Settings.music_enabled` (音楽) turns it off apart from the sound
+  effects. The `/compose-theme-music` skill has the whole procedure.
 - **New visual asset (ComfyUI output, illustrations, icons)** — drop
   under the folder that matches its role: `assets/backgrounds/` for
   gutter / full-screen decoration, `assets/ui/` for button/icon art,
