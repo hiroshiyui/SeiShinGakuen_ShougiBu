@@ -205,6 +205,7 @@ func _set_storage_paths_for_test(save: String, prefs: String) -> void:
 var teacher_side: String = "right"  # "left" or "right"
 var selected_character_id: String = ""  # empty = no character picked yet (first launch)
 var sound_enabled: bool = true
+var music_enabled: bool = true
 # Accessibility: collapse decorative tweens (board zoom, piece slide,
 # panel fades) to instant. Feedback flashes stay — they carry meaning.
 var reduce_motion: bool = false
@@ -338,6 +339,12 @@ func set_sound_enabled(enabled: bool) -> void:
 	sound_enabled = enabled
 	_save_prefs()
 
+func set_music_enabled(enabled: bool) -> void:
+	if enabled == music_enabled:
+		return
+	music_enabled = enabled
+	_save_prefs()
+
 func set_reduce_motion(enabled: bool) -> void:
 	if enabled == reduce_motion:
 		return
@@ -448,6 +455,7 @@ func _load_prefs() -> void:
 		nodes_per_sec_one_thread = one_speed
 		search_threads = threads
 	sound_enabled = _cfg_bool(cfg, "audio", "sound_enabled", true)
+	music_enabled = _cfg_bool(cfg, "audio", "music_enabled", true)
 	reduce_motion = _cfg_bool(cfg, "ui", "reduce_motion", false)
 	var aid: Variant = cfg.get_value("player", "avatar", "")
 	avatar_id = aid if is_avatar_id(aid) else ""
@@ -502,6 +510,7 @@ func _save_prefs() -> void:
 	cfg.set_value("ai", "search_threads", search_threads)
 	cfg.set_value("ai", "measured_by", _app_version())
 	cfg.set_value("audio", "sound_enabled", sound_enabled)
+	cfg.set_value("audio", "music_enabled", music_enabled)
 	cfg.set_value("ui", "reduce_motion", reduce_motion)
 	cfg.set_value("player", "avatar", avatar_id)
 	cfg.set_value("player", "avatar_prompted", avatar_prompted)

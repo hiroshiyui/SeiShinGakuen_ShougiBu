@@ -8,6 +8,13 @@ All notable changes to this project. Format follows
 
 ## [Unreleased]
 
+### Added
+- タイトル画面にテーマ曲「Welcome to the Shogi Club」がついた。笛と琴と
+  ギターの、のんびりした自作の曲。始まりと終わりは、ゆっくりフェードする。
+- 設定画面にも自作の曲「Prepare Myself」がついた。カリンバと
+  クラリネットの、ゆっくりした静かな曲。
+- 設定に「音楽」のスイッチを追加。効果音とは別に消せる。
+
 ## [1.4.0] — 2027-01-02
 
 ### Added

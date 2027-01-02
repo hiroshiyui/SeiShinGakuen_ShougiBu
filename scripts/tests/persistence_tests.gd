@@ -35,6 +35,8 @@ func _initialize() -> void:
 		_test_select_character_idempotent)
 	_run("sound_enabled defaults to true and round-trips through prefs",
 		_test_sound_enabled_roundtrip)
+	_run("music_enabled defaults to true and round-trips through prefs",
+		_test_music_enabled_roundtrip)
 	_run("reduce_motion defaults to false and round-trips through prefs",
 		_test_reduce_motion_roundtrip)
 	_run("AI thinking time scales limits and round-trips through prefs",
@@ -207,6 +209,20 @@ func _test_sound_enabled_roundtrip() -> String:
 		return "sound_enabled did not survive prefs round-trip: %s" % fresh.sound_enabled
 	# Restore for following tests on the shared _settings instance.
 	_settings.set_sound_enabled(true)
+	return ""
+
+func _test_music_enabled_roundtrip() -> String:
+	if _settings.music_enabled != true:
+		return "default music_enabled was not true"
+	_settings.set_music_enabled(false)
+	var fresh := _SettingsScript.new()
+	fresh._set_storage_paths_for_test(_TEST_SAVE, _TEST_PREFS)
+	fresh._load_prefs()
+	if fresh.music_enabled != false:
+		return "music_enabled did not survive prefs round-trip"
+	if fresh.sound_enabled != true:
+		return "turning the music off also turned the sound effects off"
+	_settings.set_music_enabled(true)
 	return ""
 
 func _test_reduce_motion_roundtrip() -> String:

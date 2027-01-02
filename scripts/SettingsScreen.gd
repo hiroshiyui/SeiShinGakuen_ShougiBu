@@ -1,5 +1,6 @@
 extends Control
 
+@onready var _music: CheckButton = %MusicToggle
 @onready var _sound: CheckButton = %SoundToggle
 @onready var _motion: CheckButton = %MotionToggle
 @onready var _deep: CheckButton = %DeepToggle
@@ -16,6 +17,10 @@ const _TEACHER_RIGHT_ID := 0
 const _TEACHER_LEFT_ID := 1
 
 func _ready() -> void:
+	_music.button_pressed = Settings.music_enabled
+	_music.toggled.connect(func(pressed: bool) -> void:
+		Settings.set_music_enabled(pressed)
+		SoundManager.refresh_music())
 	_sound.button_pressed = Settings.sound_enabled
 	_sound.toggled.connect(_on_sound_toggled)
 	_motion.button_pressed = Settings.reduce_motion
@@ -26,7 +31,7 @@ func _ready() -> void:
 		_refresh_bench_info())
 	# Spell the state out next to the switch: the switch art alone was
 	# too easy to misread.
-	for t: CheckButton in [_sound, _motion, _deep]:
+	for t: CheckButton in [_music, _sound, _motion, _deep]:
 		_sync_switch_text(t, t.button_pressed)
 		t.toggled.connect(func(on: bool) -> void: _sync_switch_text(t, on))
 	BackGuard.watch(_teacher_side)
