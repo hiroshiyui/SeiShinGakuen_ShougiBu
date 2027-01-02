@@ -21,6 +21,9 @@ first time round (`loop_offset` in the .import file, printed by this script).
 By then the notes from before the body have died away in both, so the two
 places sound the same and the jump cannot be heard.
 
+A jingle plays once: it is an intro with no body (0 bars), and the file ends when
+the last note has died away. Its .import file keeps Godot's loop=false.
+
 Writing a part: bars are separated by "|", and a note is PITCH:BEATS, with
 "r" for a rest. "C4+E4:2" is a chord.
 """
@@ -43,6 +46,7 @@ SOUNDS = OUT.parent / "sounds"
 
 BEATS = 4       # in a bar
 OVERLAP = 2     # bars, see above
+RING = 2000     # ms for the last note of a jingle
 DRUMS = 9       # the MIDI channel of the drum kit
 BRUSH_KIT = 40  # program on that channel
 BRUSH_TAP, CABASA = 38, 69
@@ -453,11 +457,51 @@ GAME_MIX = {
     "pad":      (89, -9.0,   0.00, 0.45),
 }
 
+# --- 対局終了: a jingle, "The Game Is Over" --------------------------------------
+#
+# Played once, for every result, so it is cheerful but does not cheer. Back to
+# F major and the flute of the title theme. The first beat is empty: the 詰み
+# sound is still ringing. It falls at the end, as a voice does:
+#
+#     (r) The  game is   o-  | ver---
+#         C5   F5   G5   A5  | F5
+
+GAME_OVER_FLUTE = "r:1 C5:.5 F5:1 G5:.5 A5:1 | F5:3 r:1"
+GAME_OVER_KOTO = "r:4 | r:1 C5:.5 F5:.5 A5:.5 C6:1.5"
+GAME_OVER_GUITAR = """
+    r:1 Bb2:.5 F3:.5 D4:1 C3+Bb3+E4:1 | F3:.5 C4:.5 A4:3
+"""
+GAME_OVER_EPIANO = "r:1 F3+Bb3+D4:2 G3+Bb3+E4:1 | F3+A3+C4:4"
+GAME_OVER_BASS = "r:1 Bb1:2 C2:1 | F2:3 r:1"
+
+
+def game_over_jingle():
+    """{part: notes} and their bars; no body, so it is played once."""
+    parts = {}
+    for name, text, velocity, legato in (("flute", GAME_OVER_FLUTE, 66, 0.96),
+                                         ("koto", GAME_OVER_KOTO, 54, 1.8),
+                                         ("guitar", GAME_OVER_GUITAR, 58, 1.5),
+                                         ("epiano", GAME_OVER_EPIANO, 52, 0.96),
+                                         ("bass", GAME_OVER_BASS, 66, 0.96)):
+        parts[name], bars = line(text, velocity, legato)
+        assert bars == 2, f"{name} has {bars} bars, not 2"
+    return parts, 2, {}, 0
+
+
+GAME_OVER_MIX = {
+    "flute":  (73, 0.0,   0.00, 0.40),
+    "koto":   (107, -5.0, 0.35, 0.50),
+    "guitar": (24, -6.0, -0.30, 0.35),
+    "epiano": (4, -9.0,   0.20, 0.35),
+    "bass":   (32, -8.0,  0.00, 0.10),
+}
+
 # name: (score, mix, ms in a beat, where an off-beat quaver falls, loudness in LUFS)
 TRACKS = {
     "title": (title_theme, TITLE_MIX, 650, 0.57, -22.0),
     "settings": (settings_theme, SETTINGS_MIX, 900, 0.5, -25.0),
     "game": (game_theme, GAME_MIX, 1000, 0.5, -30.0),
+    "game_over": (game_over_jingle, GAME_OVER_MIX, 600, 0.57, -25.0),
 }
 
 
@@ -528,9 +572,10 @@ def score_midi(name, mix, parts, gains, beat_ms, intro_ms, total_ms) -> bytes:
     end = to_ticks(total_ms)
     conductor = [(0, 0, text_event(3, name)),
                  (0, 0, b"\xff\x51\x03" + round(beat_ms * 1000).to_bytes(3, "big")),
-                 (0, 0, b"\xff\x58\x04" + bytes([BEATS, 2, 24, 8])),
-                 (to_ticks(intro_ms), 1, text_event(6, "loopStart")),
-                 (end, 1, text_event(6, "loopEnd"))]
+                 (0, 0, b"\xff\x58\x04" + bytes([BEATS, 2, 24, 8]))]
+    if total_ms > intro_ms:
+        conductor += [(to_ticks(intro_ms), 1, text_event(6, "loopStart")),
+                      (end, 1, text_event(6, "loopEnd"))]
     tracks = [midi_track(conductor, 0)]
     loudest = max(gains[part] for part in mix if mix[part][0] != "piece")
     channels = iter(c for c in range(16) if c != DRUMS)
@@ -637,11 +682,12 @@ def render_part(job) -> tuple[float, np.ndarray]:
 
 
 def render(title, score, mix, beat_ms, swing, target, stems: Path | None):
-    """The mix, the sample that the loop jumps back to, and the MIDI file."""
+    """The mix, the sample that the loop jumps back to (None for a jingle), and
+    the MIDI file."""
     intro, intro_bars, body, body_bars = score()
     bar_ms = BEATS * beat_ms
     intro_ms, body_ms = intro_bars * bar_ms, body_bars * bar_ms
-    length = seconds((intro_ms + body_ms + OVERLAP * bar_ms) / 1000)
+    length = seconds((intro_ms + body_ms + (OVERLAP * bar_ms if body_bars else RING)) / 1000)
     jobs, once, gains = [], {}, {}
     for seed, (name, (program, level, pan, wet)) in enumerate(mix.items()):
         rng = np.random.default_rng(seed)
@@ -660,7 +706,12 @@ def render(title, score, mix, beat_ms, swing, target, stems: Path | None):
             if stems:
                 write_stereo(stems / f"{name}.wav", part * 10 ** (target / 20) * 0.8)
     out *= 10 ** ((target - loudness(out)) / 20)
-    jump = seconds((intro_ms + OVERLAP * bar_ms) / 1000)
+    jump = None
+    if body_bars:
+        jump = seconds((intro_ms + OVERLAP * bar_ms) / 1000)
+    else:
+        fade = seconds(0.5)
+        out[:, -fade:] *= np.linspace(1, 0, fade)
     score_file = score_midi(title, mix, once, gains, beat_ms, intro_ms, intro_ms + body_ms)
     return out, jump, score_file
 
@@ -699,7 +750,8 @@ def main() -> None:
                             "-fflags", "+bitexact", "-flags:a", "+bitexact",
                             "-c:a", "libvorbis", "-q:a", "2", str(ogg)], check=True)
         print(f"{ogg.name:14} {x.shape[1] / RATE:.2f} s  peak {np.abs(x).max():.2f}  "
-              f"{ogg.stat().st_size / 1e6:.2f} MB  loop_offset={jump / RATE}")
+              f"{ogg.stat().st_size / 1e6:.2f} MB  "
+              + (f"loop_offset={jump / RATE}" if jump else "plays once"))
 
 
 if __name__ == "__main__":

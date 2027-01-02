@@ -1327,6 +1327,8 @@ func _check_end_state() -> void:
 # `winner` is "先手" / "後手", or "" for a draw.
 func _end_game(text: String, terminator: String, winner: String = "") -> void:
 	_game_over = true
+	# No cheerful jingle for a game that was broken off (中断).
+	SoundManager.play_music("game_over" if terminator != "" else "")
 	# The peer can end the game while one of our questions is open; its
 	# answer no longer means anything.
 	_pending_move = {}
@@ -1537,6 +1539,7 @@ func _reset_game() -> void:
 	_ai_evals.clear()
 	_core.reset_starting()
 	_game_over = false
+	SoundManager.play_music("game")
 	_result_recorded = false
 	_resumed = false
 	_gameover_terminator = ""

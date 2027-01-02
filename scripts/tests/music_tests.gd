@@ -25,6 +25,7 @@ func _main() -> void:
 	await _test_screens()
 	await _test_switch()
 	await _test_loop()
+	await _test_jingle()
 
 	if _fails > 0:
 		push_error("FAILED %d check(s)" % _fails)
@@ -104,6 +105,24 @@ func _test_switch() -> void:
 		_player.playing and is_equal_approx(_player.volume_linear, 1.0)
 		and _player.get_playback_position() > 2.5)
 	title.free()
+
+func _test_jingle() -> void:
+	_sound.play_music("game")
+	await _wait(0.3)
+	_sound.play_music("game_over")
+	await _wait(_sound.MUSIC_FADE_OUT_SEC + 0.2)
+	_check("the jingle follows the fade-out at full volume",
+		_player.playing and _sound._music_playing == "game_over"
+		and is_equal_approx(_player.volume_linear, 1.0))
+	var length: float = _player.stream.get_length()
+	_check("it is short (%.1f s)" % length, length < 10.0)
+	await _wait(length + 0.3)
+	_check("and is heard only once", not _player.playing)
+	_sound.play_music("game")
+	_check("the next game has its theme again",
+		_player.playing and _sound._music_playing == "game")
+	_sound.play_music("")
+	await _wait(_sound.MUSIC_FADE_OUT_SEC + 0.3)
 
 func _test_loop() -> void:
 	for track in ["title", "settings", "game"]:

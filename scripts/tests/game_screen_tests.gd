@@ -60,9 +60,15 @@ func _test_status_after_mate() -> void:
 	g._on_board_tapped(5, 2)
 	_check("the game is over", g._game_over, true)
 	_check("status names the winner", g._status.text, "詰み 先手の勝ち")
+	var sound: Node = root.get_node("SoundManager")
+	_check("the jingle is asked for", sound._music_name, "game_over")
 	g._on_history_ply_selected(0)
 	g._on_history_back_to_live()
 	_check("and still does after a look back", g._status.text, "詰み 先手の勝ち")
+	g._on_restart()
+	_check("another game brings the game theme back", sound._music_name, "game")
+	g._end_game("相手が対局をやめました — 中断", "")
+	_check("a game broken off ends in silence", sound._music_name, "")
 	await _close(g)
 
 func _move(g: Control, from: Vector2i, to: Vector2i) -> void:

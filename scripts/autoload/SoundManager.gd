@@ -45,7 +45,8 @@ func _on_node_added(node: Node) -> void:
 		if track != KEEP_MUSIC:
 			play_music(track)
 
-# Play this track from assets/music/ until another one is asked for.
+# Play this track from assets/music/ until another one is asked for. One
+# that does not loop, such as "game_over", is heard once and then it is quiet.
 # "" fades the music out.
 func play_music(track: String) -> void:
 	if track == _music_name:
@@ -74,9 +75,12 @@ func refresh_music() -> void:
 func _start_music(track: String) -> void:
 	_music_playing = track
 	_music.stream = load("res://assets/music/%s.ogg" % track)
-	_music.volume_linear = 0.0
+	# A jingle would be half over before it had faded in.
+	var loops: bool = _music.stream.loop
+	_music.volume_linear = 0.0 if loops else 1.0
 	_music.play()
-	_fade_music(1.0, MUSIC_FADE_IN_SEC)
+	if loops:
+		_fade_music(1.0, MUSIC_FADE_IN_SEC)
 
 func _fade_music(volume: float, seconds: float) -> void:
 	_music_fade = create_tween()
