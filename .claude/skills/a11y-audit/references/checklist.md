@@ -68,10 +68,12 @@ floor, so never override below it for anything a player must read.
 
 | Cue                     | Current colour signal        | Needs a second channel      |
 |-------------------------|------------------------------|-----------------------------|
-| Selected square         | highlight modulate           | border or scale             |
-| Legal-move hints        | dot / tint                   | shape (dot) — OK if present |
-| Last move from/to       | tint                         | outline or marker           |
-| Check (王手)            | red text                     | text itself — OK            |
+| Selected square         | tint                         | border — OK                 |
+| Selected hand piece     | tint                         | border — OK                 |
+| Legal-move hints        | dot / tint                   | shape (dot) — OK            |
+| Last move from/to       | tint                         | border — OK                 |
+| Check (王手)            | red square                   | 王手！ in status line — OK  |
+| 疑問手 / 悪手 in graph  | yellow / red                 | △ / × — OK                  |
 | Side to move            | status text                  | OK                          |
 | 先生モード win-rate      | number                       | OK                          |
 | Promotion-eligible move | dialog                       | OK                          |
@@ -86,18 +88,17 @@ border or marker over changing hue.
 - Board zoom tween (`_refit_board_smooth`), piece slide
   (`BoardView.animate_move`), panel fades. Each should be short
   (≤ 250 ms) and never block input it doesn't need to.
-- A "reduce motion" preference is a *decision item*, not something to
-  add unilaterally. If proposing it, it belongs in `Settings` next to
-  `sound_enabled`, persisted in `prefs.cfg`, and honoured by the three
-  sites above by setting duration to 0.
+- アニメーションを減らす (`Settings.reduce_motion`) sets these durations to
+  0. New tweens for decoration must take theirs from `Settings.anim()`.
+  The red flash for a refused tap stays, because it carries meaning.
 
 ## 6. Feedback redundancy
 
-- Move committed: sound + haptic + visual slide. Haptic currently dead
-  (missing VIBRATE permission in `export_presets.cfg`); fix is
-  `permissions/vibrate=true`.
-- Illegal tap (e.g. 二歩, moving into check): must produce *some*
-  visible response — a shake or flash on the square, not just silence.
+- Move committed: sound + haptic + visual slide. Fine.
+- Refused tap (illegal target, a piece with no legal move, a hand piece
+  with no legal drop): red flash + short haptic, through `_reject_tap`
+  or `HandView.flash_invalid`. A new early `return` in the tap handlers
+  needs one too; silence reads as a freeze.
 - AI thinking: 思考中 label (visual). Fine.
 - Game over: dialog (visual) + sound. Fine.
 - Sound off → every sound-only cue above needs a visual twin.

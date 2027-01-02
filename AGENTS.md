@@ -60,6 +60,9 @@ GDScript headless suites live in `scripts/tests/`:
 ~/.local/bin/Godot_v4.7.2-stable_linux.x86_64 --headless -s res://scripts/tests/opening_book_tests.gd --path .
 ~/.local/bin/Godot_v4.7.2-stable_linux.x86_64 --headless -s res://scripts/tests/tsume_tests.gd --path .
 ~/.local/bin/Godot_v4.7.2-stable_linux.x86_64 --headless -s res://scripts/tests/net_tests.gd --path .
+~/.local/bin/Godot_v4.7.2-stable_linux.x86_64 --headless -s res://scripts/tests/scroll_tests.gd --path .
+~/.local/bin/Godot_v4.7.2-stable_linux.x86_64 --headless -s res://scripts/tests/background_tests.gd --path .
+~/.local/bin/Godot_v4.7.2-stable_linux.x86_64 --headless -s res://scripts/tests/game_screen_tests.gd --path .
 ```
 
 Never edit `native/dojo_engine/` or the network in `models/`: change them in

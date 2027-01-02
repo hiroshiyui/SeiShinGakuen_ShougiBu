@@ -41,10 +41,11 @@ unusable on a 6-inch screen in sunlight.
 - **Overlay text style** the user has approved: bold Noto Serif JP, deep
   red or light colour, thick white/black outline, **no** backdrop panel.
   Don't propose translucent panels for overlay text again.
-- **Haptics**: `Input.vibrate_handheld()` is called on moves, but the
-  export preset has no VIBRATE permission, so it silently does nothing
-  on device (logcat: `SecurityException: VIBRATE permission not found`).
-  Check `permissions/vibrate` in `export_presets.cfg`.
+- **Haptics**: `Input.vibrate_handheld()` is called on moves and on
+  refused taps. It needs `permissions/vibrate=true` in
+  `export_presets.cfg` (set since the first audit); without it Android
+  silently does nothing (logcat: `SecurityException: VIBRATE permission
+  not found`).
 - **Sound** is togglable (`Settings.sound_enabled`); haptics are not.
   Any cue that exists only as sound needs a visual or haptic twin.
 - **Fonts are subset.** New UI strings must round-trip through

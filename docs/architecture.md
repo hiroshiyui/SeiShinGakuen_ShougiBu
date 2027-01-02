@@ -453,7 +453,17 @@ Test with `scripts/tests/net_tests.gd` (two sessions over loopback) and
   the script. The script re-scans strings automatically. Current roles:
   Fude Goshirae = piece kanji, Noto Serif JP = body text / buttons,
   M PLUS 2 = secondary labels, Mochiy Pop One = title / screen
-  headings / opponent name / 王手 banner.
+  headings / opponent name.
+- **New or changed sound effect** — edit the script, not the `.wav`.
+  [`tools/gen_sounds.py`](../tools/gen_sounds.py) synthesises `click`,
+  `move` and `capture` from formulas.
+  [`tools/gen_midi_sounds.py`](../tools/gen_midi_sounds.py) plays
+  `promote`, `check` and `checkmate` from short MIDI scores through
+  TiMidity++ with the FluidR3 GM soundfont (MIT, see
+  `assets/sounds/LICENSE-FluidR3.txt`). Both give the same files on
+  every run, so commit the `.wav` and its `.import` together with the
+  script. `SoundManager.play("<name>")` loads
+  `assets/sounds/<name>.ogg` or `.wav`, and looks for `.ogg` first.
 - **New visual asset (ComfyUI output, illustrations, icons)** — drop
   under the folder that matches its role: `assets/backgrounds/` for
   gutter / full-screen decoration, `assets/ui/` for button/icon art,
