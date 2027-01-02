@@ -61,8 +61,9 @@ def check_file(path, track):
     length = gm.seconds((intro_bars + body_bars + gm.OVERLAP) * bar)
     sidecar = Path(f"{path}.import")
     if sidecar.exists():
-        settings = sidecar.read_text().splitlines()
-        report("loop=true" in settings and f"loop_offset={jump / gm.RATE:g}" in settings,
+        settings = dict(row.split("=", 1) for row in sidecar.read_text().splitlines() if "=" in row)
+        report(settings.get("loop") == "true"
+               and abs(float(settings.get("loop_offset", 0)) - jump / gm.RATE) < 1e-6,
                f"{sidecar.name} has loop=true and loop_offset={jump / gm.RATE:g}")
     x = decode(path)
     report(x.shape[1] == length, f"length {x.shape[1]} samples, expected {length}")

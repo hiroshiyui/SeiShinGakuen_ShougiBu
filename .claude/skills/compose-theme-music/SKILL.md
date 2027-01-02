@@ -38,6 +38,10 @@ and purpose. Ask only if the mood is really open. Then decide:
   change something (tempo, key, lead instrument, how full it is).
 - **How much attention it may take.** Title: a real tune. A game or 詰将棋,
   where people think: slower, sparser, quieter, no catchy lead, long loop.
+- **What it must not sound like.** Where pieces are moved, leave out the パチッ,
+  shamisen and claves: they mean a move or 王手 there. The koto also plays for
+  成り and 詰み, so keep it low and soft, without the rise D5-A5. Avoid sharp
+  attacks such as an acoustic piano.
 
 Write new music. If the user names an existing song as a model, take its mood,
 tempo and instruments, and not its melody.
@@ -53,13 +57,16 @@ Add a function like `title_theme()`, a mix like `TITLE_MIX`, and a line in
 - **Melody.** Mostly F G A C D or its transposition (ヨナ抜き音階). Repeat the
   hook, then vary it. Leave held notes and rests, and let another instrument
   answer there. Save the highest note for one place.
+- **A classical Japanese piece** has no chords: a drone of octaves and fifths
+  (`DRONES`), and the scale 平調子 (D Eb G A Bb) or 律 (D E G A B). See
+  `game_theme()`.
 - **Harmony.** `CHORDS` has the voicings. Keep chords under the tune, and
   nothing but bass below about C3.
 - **Arrangement.** Add or change one thing per section. Play the lead where
-  the instrument is at ease: flute C5-C6, clarinet D4-A5, koto D4-D6.
+  the instrument is at ease: flute C5-C6, clarinet D4-A5, koto D4-D6, shakuhachi D4-D5.
 - **Beats.** Choose the beat length in whole multiples of 25 ms, so that a bar
   is a whole number of ticks for TiMidity and the loop stays exact.
-- **Loudness.** -22 LUFS for the title, -25 for settings; go lower under a game. The button
+- **Loudness.** -22 LUFS for the title, -25 for settings, -30 for the game. The button
   click is quiet and has to stay audible.
 
 ## 3. Render and check
@@ -67,7 +74,7 @@ Add a function like `title_theme()`, a mix like `TITLE_MIX`, and a line in
 Work in the scratchpad until the checks pass:
 
 ```bash
-./tools/gen_music.py --out "$DIR" --stems "$DIR/stems"     # about 10 s
+./tools/gen_music.py <track> --out "$DIR" --stems "$DIR/stems"   # about 10 s
 .claude/skills/compose-theme-music/scripts/check_track.py <track> \
   --dir "$DIR" --stems "$DIR/stems"                        # about 6 s
 ```
@@ -84,7 +91,8 @@ A `FAULT` must be fixed. Judge each `look` line:
 - Slow strings are always half loud late and vary in tuning. A lead that
   starts late (over about 80 ms) needs another instrument or register.
 
-`gen_music.py` renders every track. Check with `git status` that the other
+Without a track name `gen_music.py` renders all of them. Do that once at the end,
+and check with `git status` that the other
 tracks' `.ogg` and `.mid` files did not change.
 
 ## 4. Let the user listen
