@@ -173,6 +173,8 @@ var _core: Object
 var _review_core: Object = null
 var _in_review: bool = false
 var _last_move: Dictionary = {}
+# The same for the earlier position being looked at (see _in_review).
+var _review_last_move: Dictionary = {}
 var _sel_state: int = SelState.IDLE
 var _sel_from: Vector2i = Vector2i.ZERO
 var _sel_drop_kind: int = -1
@@ -983,6 +985,8 @@ func _refresh_all() -> void:
 		var review_ply: int = int(_review_core.move_log_size())
 		var live_ply: int = int(_core.move_log_size())
 		_status.text = "%d手目 / %d手目 (棋譜閲覧中)" % [review_ply, live_ply]
+	elif _game_over and _gameover_text != "":
+		_status.text = _short_result(_gameover_text)
 	elif _lan_waiting and not _game_over:
 		_status.text = "接続が切れました。再接続を待っています…"
 	else:
@@ -1271,13 +1275,14 @@ func _commit_move(m: Dictionary) -> void:
 	_maybe_start_ai_turn()
 
 func _refresh_last_move_hint() -> void:
-	if _last_move.is_empty():
+	var last: Dictionary = _review_last_move if _in_review else _last_move
+	if last.is_empty():
 		_board_view.clear_last_move()
 		return
 	var from := Vector2i.ZERO
-	if not _last_move.has("drop_kind"):
-		from = Vector2i(_last_move["from"])
-	_board_view.show_last_move(from, Vector2i(_last_move["to"]))
+	if not last.has("drop_kind"):
+		from = Vector2i(last["from"])
+	_board_view.show_last_move(from, Vector2i(last["to"]))
 
 func _check_end_state() -> void:
 	if bool(_core.is_checkmate()):
@@ -1336,6 +1341,10 @@ func _end_game(text: String, terminator: String, winner: String = "") -> void:
 	_board_view.clear_check()
 	_undo_btn.disabled = true
 	_gameover_text = text
+	# _refresh_all ran before the end was known, so the line still says
+	# whose turn it is.
+	if not _in_review:
+		_status.text = _short_result(text)
 	var result_expr := _expression_for_winner(winner)
 	_set_opponent_expression(result_expr)
 	if _lan:
@@ -2085,11 +2094,13 @@ func _on_history_ply_selected(ply: int) -> void:
 		push_warning("history: apply_packed failed for ply %d" % clamped)
 		return
 	_in_review = true
+	_review_last_move = {} if clamped == 0 else Analyzer.decode_packed_move(packed[clamped - 1])
 	_review_banner.visible = true
 	# Hide stale highlights from the live game while reviewing.
 	_board_view.clear_selected()
 	_board_view.clear_move_hints()
 	_refresh_all()
+	_refresh_last_move_hint()
 
 func _on_history_back_to_live() -> void:
 	_exit_review()
@@ -2180,8 +2191,10 @@ func _on_history_closed() -> void:
 func _exit_review() -> void:
 	_in_review = false
 	_review_core = null
+	_review_last_move = {}
 	_review_banner.visible = false
 	_refresh_all()
+	_refresh_last_move_hint()
 
 # --- 通信対戦 (LAN) ---------------------------------------------------------
 
