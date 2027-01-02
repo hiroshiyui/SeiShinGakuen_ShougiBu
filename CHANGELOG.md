@@ -8,6 +8,8 @@ All notable changes to this project. Format follows
 
 ## [Unreleased]
 
+## [1.4.0] — 2027-01-02
+
 ### Added
 - 動かせる手のない自分の駒や、打てる場所のない持ち駒をタップすると、
   赤く光って短く振動する。これまでは何も起こらなかった。詰将棋も同じ。
@@ -33,6 +35,9 @@ All notable changes to this project. Format follows
   一手ではなく、対局の最新の一手に付いていた問題を修正。
 - 対局が終わったあと、状態表示に手番が残っていた問題を修正。結果
   （「詰み 先手の勝ち」など）を表示する。
+
+[Full release notes](./docs/release-notes/1.4.0.md) ·
+[GitHub Release](https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases/tag/1.4.0)
 
 ## [1.3.2] — 2027-01-01
 
@@ -768,7 +773,8 @@ First public release.
 [Full release notes](./docs/release-notes/0.1.1.md) ·
 [GitHub Release](https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases/tag/0.1.1)
 
-[Unreleased]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.3.2...HEAD
+[Unreleased]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.4.0...HEAD
+[1.4.0]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.3.2...1.4.0
 [1.3.2]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.3.1...1.3.2
 [1.3.1]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.3.0...1.3.1
 [1.3.0]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.2.2...1.3.0

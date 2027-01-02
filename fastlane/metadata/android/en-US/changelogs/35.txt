@@ -1,0 +1,7 @@
+• All sound effects are new and our own: wooden piece sounds, and Japanese instruments for promotion, check and mate.
+• Tapping a piece that cannot move now flashes red and vibrates.
+• Check is also shown in the status line.
+• Frames and △ / × marks, so nothing depends on colour alone. Text is easier to read.
+• Backgrounds no longer repeat in a row.
+• Fixed: wrong last-move mark when looking back during a game.
+• Fixed: the status line still showed whose turn it was after the game ended.
