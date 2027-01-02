@@ -477,7 +477,9 @@ Test with `scripts/tests/net_tests.gd` (two sessions over loopback) and
   optional weights) instead of the scene: scenes attach
   [`RandomBackground.gd`](../scripts/RandomBackground.gd) to their
   `BackgroundImage` and point it at the shared set, so adding an image
-  means editing one list, and only the picked image is loaded. If
+  means editing one list, and only the picked image is loaded.
+  Each scene sets `shuffle_backgrounds` on that node: when on, the last
+  two picks from the set are skipped (remembered until the app closes). If
   an asset is reference / work-in-progress and shouldn't ship, place
   it under a leading-underscore prefix (`assets/_wip/…`) and add the
   pattern to `export_presets.cfg`'s `exclude_filter`, same pattern

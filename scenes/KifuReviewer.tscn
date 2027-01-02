@@ -30,6 +30,7 @@ stretch_mode = 6
 mouse_filter = 2
 script = ExtResource("8_randbg")
 background_set = ExtResource("10_bgset")
+shuffle_backgrounds = false
 
 [node name="Layout" type="VBoxContainer" parent="."]
 anchor_right = 1.0
