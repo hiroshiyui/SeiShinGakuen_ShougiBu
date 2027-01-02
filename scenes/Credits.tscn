@@ -96,16 +96,16 @@ size_flags_vertical = 3
 bbcode_enabled = true
 fit_content = true
 scroll_active = false
-text = "[font_size=26][b]清正学園将棋部[/b][/font_size]
+text = "[font_size=32][b]清正学園将棋部[/b][/font_size]
 [color=#cfd0d6]a Shogi game by hiroshiyui[/color]
 
-[font_size=22][b]作者より[/b][/font_size]
+[font_size=28][b]作者より[/b][/font_size]
 [color=#e6d8a8]このゲームは、ソフトウェア業界を離れる前に作る最後の作品です。長く無職の時期を過ごしてきました。ソフトウェア開発が大好きですが、ワーク・ライフ・バランスを保てる仕事にはなかなか巡り合えませんでした。このゲームを気に入っていただけたら嬉しいです。どうぞ将棋をお楽しみください。深い鬱の中にいた頃、将棋は私の心をそっと癒やしてくれた、そんな大切なゲームです。[/color]
 
-[font_size=22][b]制作[/b][/font_size]
+[font_size=28][b]制作[/b][/font_size]
 hiroshiyui
 
-[font_size=22][b]AI[/b][/font_size]
+[font_size=28][b]AI[/b][/font_size]
 K-P 型 NNUE 評価関数 + αβ 探索
 思考エンジン・学習基盤: [color=#a4c8ff]ShogiDojo[/color] (GPL-3.0-or-later)
 探索の手本: [color=#a4c8ff]やねうら王[/color] (GPLv3) — やねうらお 氏と開発者の皆さん
@@ -113,26 +113,26 @@ K-P 型 NNUE 評価関数 + αβ 探索
 学習データ: [color=#a4c8ff]shogi_suisho5_depth9[/color] (MIT) — nodchip 氏
 局面の評価値: [color=#a4c8ff]水匠5[/color] — たややん 氏
 
-[font_size=22][b]ゲームエンジン[/b][/font_size]
+[font_size=28][b]ゲームエンジン[/b][/font_size]
 [color=#a4c8ff]Godot Engine 4.7.2[/color] (MIT)
 [color=#a4c8ff]godot-rust[/color] — Rust bindings for the Godot engine (MIT)
 
-[font_size=22][b]音楽・効果音[/b][/font_size]
+[font_size=28][b]音楽・効果音[/b][/font_size]
 「Welcome to the Shogi Club」ほか全 7 曲と効果音: 自作 (GPL-3.0-or-later)
 楽器の音色: [color=#a4c8ff]FluidR3 GM[/color] (MIT) — Frank Wen 氏
 
-[font_size=22][b]フォント[/b][/font_size]
+[font_size=28][b]フォント[/b][/font_size]
 [color=#a4c8ff]Noto Serif JP[/color] (SIL OFL 1.1) — Google Noto Project
 [color=#a4c8ff]M PLUS 2 Regular[/color] (SIL OFL 1.1) — coz-m / MPLUS_FONTS
 [color=#a4c8ff]Mochiy Pop One[/color] (SIL OFL 1.1) — fontdasu / Mochiypop
 [color=#a4c8ff]筆ごしらえ (Fude Goshirae)[/color] (SIL OFL 1.1) — booth.pm/ja/items/7797956
 
-[font_size=22][b]謝辞[/b][/font_size]
+[font_size=28][b]謝辞[/b][/font_size]
 将棋という奥深いゲームを生み出した先人の方々
 オープンソースで開発を支えてくれた全てのコントリビューター
 
-[font_size=18][color=#9090a0]© 2026 hiroshiyui — Released under the project's repository license. Distributed on F-Droid, GitHub Releases and itch.io; not affiliated with any commercial Shogi service.[/color][/font_size]"
-theme_override_font_sizes/normal_font_size = 20
+[font_size=22][color=#9090a0]© 2026 hiroshiyui — Released under the project's repository license. Distributed on F-Droid, GitHub Releases and itch.io; not affiliated with any commercial Shogi service.[/color][/font_size]"
+theme_override_font_sizes/normal_font_size = 24
 theme_override_colors/default_color = Color(0.94, 0.94, 0.96, 1)
 theme_override_fonts/normal_font = ExtResource("3_mplus2")
 theme_override_fonts/bold_font = ExtResource("3_mplus2")
