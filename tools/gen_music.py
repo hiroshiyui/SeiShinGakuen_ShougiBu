@@ -393,7 +393,16 @@ SETTINGS_MIX = {
 # promotion does. No パチッ, shamisen or claves: those mean a move or 王手.
 
 DRONES = {"D": "D3 D4", "G": "G3 D4 G4", "Eb": "Eb3 Bb3", "A": "A3 D4",
-          "A律": "A3 E4"}
+          "A律": "A3 E4", "F": "F3 C4", "C": "C3 G3"}
+
+
+def drone(text: str):
+    """The notes of a drone part, one name from DRONES in each bar, and its bars."""
+    bars = [bar.strip() for bar in text.split("|")]
+    return [(index * BEATS, pitch(note), 54, BEATS)
+            for index, name in enumerate(bars) for note in DRONES[name].split()], len(bars)
+
+
 GAME_INTRO = "D | D"
 GAME_BODY = """
     D | D | G | D | Eb | G | A | D |
@@ -433,11 +442,6 @@ GAME_KOTO = REST8 + """
 
 def game_theme():
     """{part: notes} for the intro and for the body, and their bars."""
-    def drone(text):
-        bars = [bar.strip() for bar in text.split("|")]
-        return [(index * BEATS, pitch(note), 54, BEATS)
-                for index, name in enumerate(bars) for note in DRONES[name].split()], len(bars)
-
     intro, body = {}, {}
     intro["pad"], intro_bars = drone(GAME_INTRO)
     body["pad"], body_bars = drone(GAME_BODY)
@@ -455,6 +459,87 @@ GAME_MIX = {
     "koto":     (107, 0.0,   0.15, 0.60),
     "koto low": (107, -5.0,  0.25, 0.60),
     "pad":      (89, -9.0,   0.00, 0.45),
+}
+
+# --- 詰将棋: "Searching for an Answer" -------------------------------------------
+#
+# For thinking over as well, and under the same rules as the game theme, since
+# nearly every move here is a 王手. This time the koto has the tune, and it
+# looks for something. The hook is a question:
+#
+#     Search- ing for an  an- | swer
+#     D4      Eb4 G4  A4  G4  | A4
+#
+# Each try stops on another note that is not home. Only the end of the third
+# eight bars comes down to D: the answer. Then the next problem begins. The
+# scale is 陰旋法, which climbs D Eb G A C and comes down through Bb; the
+# second eight bars, with F instead of Eb, are 民謡音階 (D F G A C).
+
+TSUME_INTRO = "D | D"
+TSUME_BODY = """
+    D | D | D | G | G | Eb | Eb | A |
+    D | G | G | D | F | F | D | C |
+    D | D | D | D | G | D | Eb | D |
+    D | D | G | G | Eb | Eb | A | A
+"""
+TSUME_KOTO = """
+    D4:1.5 Eb4:.5 G4:.5 A4:.5 G4:1 | A4:3 r:1 |
+    D4:1.5 Eb4:.5 G4:.5 A4:.5 C5:1 | G4:3 r:1 |
+    G4:1.5 A4:.5 C5:.5 Bb4:.5 A4:1 | Eb4:3 r:1 |
+    Eb4:1.5 G4:.5 A4:.5 G4:.5 Eb4:1 | G4:1 A4:2 r:1 |
+""" + REST8 + """
+    D4:1.5 Eb4:.5 G4:.5 A4:.5 G4:1 | A4:3 r:1 |
+    D4:1.5 Eb4:.5 G4:.5 A4:.5 C5:1 | A4:1 C5:2 r:1 |
+    G4:1.5 A4:.5 C5:.5 D5:.5 C5:1 | A4:3 r:1 |
+    Eb4:1.5 G4:.5 A4:.5 G4:.5 Eb4:1 | D4:3 r:1 |
+
+    r:4 | r:2 A4:2 | r:4 | r:1 G4:1 A4:2 |
+    r:4 | r:2 Eb4:.5 G4:1.5 | r:4 | r:1 G4:1 A4:1 C5:1 |
+"""
+# The shakuhachi repeats the question from far away, wonders about it alone in
+# the second eight bars, and agrees with the answer.
+TSUME_FAR = """
+    r:4 | r:2 G4:.5 A4:1.5 | r:4 | r:2 A4:.5 G4:1.5 |
+    r:4 | r:2 G4:2 | r:4 | r:4 |
+""" + REST8 + """
+    r:4 | r:2 G4:.5 A4:1.5 | r:4 | r:4 |
+    r:4 | r:2 G4:.5 A4:1.5 | r:4 | r:2 D4:2 |
+    r:4 | r:4 | r:4 | r:4 | r:1 Bb4:1.5 A4:.5 G4:1 | r:4 | r:4 | r:4 |
+"""
+TSUME_SHAKUHACHI = REST8 + """
+    r:1 A4:1 C5:1.5 A4:.5 | G4:3 r:1 | r:1 G4:1 A4:1.5 G4:.5 | F4:3 r:1 |
+    r:1 F4:1 G4:1.5 A4:.5 | C5:3 r:1 | r:1 A4:1 G4:1.5 F4:.5 | G4:3 r:1 |
+""" + REST8 + REST8
+TSUME_KOTO_LOW = """
+    D3:4 | r:4 | D3:4 | G3:4 | G3:4 | Eb3:4 | Eb3:4 | A3:4 |
+    D3:2 A3:2 | G3:2.5 D4:.5 G4:1 | G3:2 D4:2 | D3:2.5 A3:.5 D4:1 |
+    F3:2 C4:2 | F3:2.5 C4:.5 F4:1 | D3:2 A3:2 | C3:2.5 G3:.5 C4:1 |
+    D3:4 | r:4 | D3:4 | r:4 | G3:4 | D3:4 | Eb3:4 | D3+A3:4 |
+    D3:4 | r:4 | G3:4 | r:4 | Eb3:4 | r:4 | A3:4 | r:4 |
+"""
+
+
+def tsume_theme():
+    """{part: notes} for the intro and for the body, and their bars."""
+    intro, body = {}, {}
+    intro["pad"], intro_bars = drone(TSUME_INTRO)
+    body["pad"], body_bars = drone(TSUME_BODY)
+    intro["koto low"] = line("D3+A3:4 | r:2 D4:2", 50, 1.8)[0]
+    for name, text, velocity, legato in (("koto", TSUME_KOTO, 52, 1.8),
+                                         ("shakuhachi", TSUME_SHAKUHACHI, 50, 1.0),
+                                         ("far", TSUME_FAR, 46, 1.0),
+                                         ("koto low", TSUME_KOTO_LOW, 50, 1.8)):
+        body[name], bars = line(text, velocity, legato)
+        assert bars == body_bars, f"{name} has {bars} bars, not {body_bars}"
+    return intro, intro_bars, body, body_bars
+
+
+TSUME_MIX = {
+    "koto":     (107, 0.0,   0.10, 0.65),
+    "shakuhachi": (77, 0.0, -0.10, 0.60),
+    "far":      (77, -6.0,  -0.45, 0.95),
+    "koto low": (107, -4.0,  0.20, 0.60),
+    "pad":      (89, -8.0,   0.00, 0.45),
 }
 
 # --- 対局終了: a jingle, "The Game Is Over" --------------------------------------
@@ -501,6 +586,7 @@ TRACKS = {
     "title": (title_theme, TITLE_MIX, 650, 0.57, -22.0),
     "settings": (settings_theme, SETTINGS_MIX, 900, 0.5, -25.0),
     "game": (game_theme, GAME_MIX, 1000, 0.5, -30.0),
+    "tsume": (tsume_theme, TSUME_MIX, 900, 0.5, -30.0),
     "game_over": (game_over_jingle, GAME_OVER_MIX, 600, 0.57, -25.0),
 }
 
