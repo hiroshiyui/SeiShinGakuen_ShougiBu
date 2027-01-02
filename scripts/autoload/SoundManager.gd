@@ -8,6 +8,9 @@ const SCENE_MUSIC := {
 	"res://scenes/SettingsScreen.tscn": "settings",
 	"res://scenes/Main.tscn": "game",
 	"res://scenes/TsumeShogi.tscn": "tsume",
+	# 棋譜検討: the list and the board.
+	"res://scenes/KifuLibrary.tscn": "review",
+	"res://scenes/KifuReviewer.tscn": "review",
 	# A short visit from the title (first launch) or from settings.
 	"res://scenes/AvatarPicker.tscn": KEEP_MUSIC,
 }

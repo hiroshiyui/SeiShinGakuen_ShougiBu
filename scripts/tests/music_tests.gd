@@ -125,7 +125,7 @@ func _test_jingle() -> void:
 	await _wait(_sound.MUSIC_FADE_OUT_SEC + 0.3)
 
 func _test_loop() -> void:
-	for track in ["title", "settings", "game", "tsume"]:
+	for track in ["title", "settings", "game", "tsume", "review"]:
 		var stream: AudioStreamOggVorbis = load("res://assets/music/%s.ogg" % track)
 		_player.stream = stream
 		_player.play(stream.get_length() - 0.5)

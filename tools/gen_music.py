@@ -542,6 +542,74 @@ TSUME_MIX = {
     "pad":      (89, -8.0,   0.00, 0.45),
 }
 
+# --- 棋譜検討: "Looking Back" -----------------------------------------------------
+#
+# The title theme played backwards: each pair of bars of TUNE_A from its last
+# note to its first, rhythm and chords too. Even and soft all the way, 70 beats
+# a minute. The hook:
+#
+#     Look----- ing  back--- | ...
+#     G4        A4   C5      | C5 D5 C5 A4
+#
+# Then it remembers the game: the second eight bars have the hook of the game
+# theme, and in the last eight a music box finds the title theme the right way
+# round.
+
+REVIEW_INTRO = "Bbmaj7 | Gm7"
+REVIEW_BODY = """
+    C/E | Fmaj7 | Am7 | Dm7 | Am7 | Bbmaj7 | Csus | Gm7 |
+    Gm7 | Csus | Am7 | Dm7 | Gm7 | Am7 | Bbmaj7 | Gm7 |
+    C/E | Fmaj7 | Am7 | Dm7 | Am7 | Bbmaj7 | Csus | Gm7 |
+    Dm7 | Am7 | Fmaj7 | C/E | Dm7 | Am7 | Bbmaj7 | Gm7
+"""
+BACKWARDS = """
+    G4:2 A4:1 C5:1 | C5:.5 D5:.5 C5:1.5 A4:1.5 |
+    C5:2 D5:.5 E5:1.5 | F5:.5 D5:.5 C5:1.5 A4:1.5 |
+    A4:2 D5:.5 C5:1.5 | D5:.5 E5:.5 F5:1.5 D5:1.5 |
+    r:1 C5:3 | D5:1 Bb4:1 G4:.5 A4:.5 Bb4:1 |
+"""
+REVIEW_CLARINET = BACKWARDS + REST8 + BACKWARDS + REST8
+# The electric piano: the game theme, with E for its Eb. Later, single notes.
+REVIEW_KEYS = REST8 + """
+    A4:2 Bb4:1.5 A4:.5 | G4:3 r:1 | G4:2 A4:1.5 E4:.5 | D4:3 r:1 |
+    Bb4:2 D5:1.5 Bb4:.5 | A4:3 r:1 | A4:2 G4:1.5 F4:.5 | G4:3 r:1 |
+""" + REST8 + """
+    r:2 A4:2 | G4:3 r:1 | r:4 | r:4 |
+    r:2 D5:2 | C5:3 r:1 | r:2 A4:2 | G4:3 r:1 |
+"""
+# The music box: a few notes above the clarinet, then the title theme.
+REVIEW_BOX = REST8 + REST8 + """
+    r:4 | r:2.5 A5:1.5 | r:4 | r:2.5 A5:1.5 |
+    r:4 | r:2.5 D6:1.5 | r:4 | r:4 |
+
+    r:4 | r:4 | A5:1.5 C6:1.5 D6:.5 C6:.5 | C6:1 A5:1 G5:2 |
+    r:4 | r:4 | r:4 | r:4 |
+"""
+
+
+def review_theme():
+    """{part: notes} for the intro and for the body, and their bars."""
+    plucks = (0, 0, 62), (1, 2, 50), (2, 3, 54), (3, 1, 48)
+    held = {"pad": (54, BEATS)}
+    intro, intro_bars = slow_backing(REVIEW_INTRO, plucks, held)
+    body, body_bars = slow_backing(REVIEW_BODY, plucks, held)
+    for name, text, velocity, legato in (("clarinet", REVIEW_CLARINET, 64, 0.98),
+                                         ("keys", REVIEW_KEYS, 50, 1.0),
+                                         ("box", REVIEW_BOX, 56, 1.0)):
+        body[name], bars = line(text, velocity, legato)
+        assert bars == body_bars, f"{name} has {bars} bars, not {body_bars}"
+    return intro, intro_bars, body, body_bars
+
+
+REVIEW_MIX = {
+    "clarinet": (71, 0.0,   0.00, 0.50),
+    "keys":     (4, 0.0,    0.10, 0.50),
+    "box":      (10, -7.0, -0.35, 0.70),
+    "guitar":   (24, -6.0, -0.25, 0.40),
+    "pad":      (89, -9.0,  0.00, 0.45),
+    "bass":     (32, -8.0,  0.00, 0.10),
+}
+
 # --- 対局終了: a jingle, "The Game Is Over" --------------------------------------
 #
 # Played once, for every result, so it is cheerful but does not cheer. Back to
@@ -587,6 +655,7 @@ TRACKS = {
     "settings": (settings_theme, SETTINGS_MIX, 900, 0.5, -25.0),
     "game": (game_theme, GAME_MIX, 1000, 0.5, -30.0),
     "tsume": (tsume_theme, TSUME_MIX, 900, 0.5, -30.0),
+    "review": (review_theme, REVIEW_MIX, 850, 0.5, -27.0),
     "game_over": (game_over_jingle, GAME_OVER_MIX, 600, 0.57, -25.0),
 }
 

@@ -17,6 +17,8 @@ All notable changes to this project. Format follows
   古風でとても静かな曲。考えるじゃまにならないよう、音を少なくした。
 - 詰将棋の画面にも自作の曲「Searching for an Answer」がついた。琴が
   問いかけ、尺八が遠くから応える、静かな曲。
+- 棋譜検討の画面にも自作の曲「Looking Back」がついた。タイトル曲の
+  メロディーを逆さに演奏した、静かな曲。
 - 対局が終わると、曲が静かに消えて、短いジングル「The Game Is Over」が
   一度だけ鳴る。
 - 設定に「音楽」のスイッチを追加。効果音とは別に消せる。
