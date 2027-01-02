@@ -1,0 +1,5 @@
+• Original theme music for the title, settings, game, tsume shogi, kifu review and credits, and a short jingle when a game ends.
+• The game and tsume shogi themes are very quiet, for shakuhachi and koto.
+• Settings: change the music volume or turn the music off, apart from the sound effects. It starts at 50%.
+• No music in LAN play, so that the players do not disturb each other.
+• The credits are larger and easier to read.

@@ -8,6 +8,8 @@ All notable changes to this project. Format follows
 
 ## [Unreleased]
 
+## [1.5.0] — 2027-01-02
+
 ### Added
 - タイトル画面にテーマ曲「Welcome to the Shogi Club」がついた。笛と琴と
   ギターの、のんびりした自作の曲。始まりと終わりは、ゆっくりフェードする。
@@ -35,6 +37,9 @@ All notable changes to this project. Format follows
   FluidR3 GM を載せた。
 - クレジットの文字を大きくして、読みやすくした。薄かった著作権表示も
   はっきり見える色にした。
+
+[Full release notes](./docs/release-notes/1.5.0.md) ·
+[GitHub Release](https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases/tag/1.5.0)
 
 ## [1.4.0] — 2027-01-02
 
@@ -801,7 +806,8 @@ First public release.
 [Full release notes](./docs/release-notes/0.1.1.md) ·
 [GitHub Release](https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/releases/tag/0.1.1)
 
-[Unreleased]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.4.0...HEAD
+[Unreleased]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.5.0...HEAD
+[1.5.0]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.4.0...1.5.0
 [1.4.0]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.3.2...1.4.0
 [1.3.2]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.3.1...1.3.2
 [1.3.1]: https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/compare/1.3.0...1.3.1
