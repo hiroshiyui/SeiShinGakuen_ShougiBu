@@ -57,6 +57,8 @@ def check_file(path, track):
     score, _, beat_ms, _, target = track
     intro, intro_bars, body, body_bars = score()
     bar = gm.BEATS * beat_ms / 1000
+    if not body_bars:
+        return check_jingle(path, gm.seconds(intro_bars * bar + gm.RING / 1000), target)
     jump = gm.seconds((intro_bars + gm.OVERLAP) * bar)
     length = gm.seconds((intro_bars + body_bars + gm.OVERLAP) * bar)
     sidecar = Path(f"{path}.import")
@@ -83,10 +85,24 @@ def check_file(path, track):
     report(step <= usual * 2, f"step at the jump {step:.4f}, usual steps up to {usual:.4f}")
 
 
+def check_jingle(path, length, target):
+    """A track that plays once: it must not loop, and must end in silence."""
+    sidecar = Path(f"{path}.import")
+    if sidecar.exists():
+        report("loop=false" in sidecar.read_text().splitlines(), f"{sidecar.name} has loop=false")
+    x = decode(path)
+    report(x.shape[1] == length, f"length {x.shape[1] / gm.RATE:.1f} s, expected {length / gm.RATE:.1f} s")
+    report(np.abs(x).max() < 0.9, f"peak {np.abs(x).max():.2f}")
+    level = gm.loudness(x)
+    report(abs(level - target) < 1, f"loudness {level:.1f} LUFS, wanted {target}")
+    end = db(x[:, -gm.seconds(0.1):]) - db(x)
+    report(end < -25, f"the last 0.1 s is {end:.0f} dB under the rest (want under -25)")
+
+
 def check_midi(path, ogg, track):
     """Play the .mid by itself: it must be the same piece as the .ogg."""
     score, _, beat_ms, _, _ = track
-    _, intro_bars, _, body_bars = score()
+    intro, intro_bars, _, body_bars = score()
     if not path.exists():
         return report(False, f"{path.name} is missing")
     with tempfile.TemporaryDirectory() as tmp:
@@ -96,6 +112,9 @@ def check_midi(path, ogg, track):
                         "-EFreverb=0", "-EFchorus=0", "-o", str(wav), str(path)],
                        check=True, stdout=subprocess.DEVNULL)
         midi = decode(wav)
+    # TiMidity leaves out the silence before the first note.
+    rest = min(note[0] for notes in intro.values() for note in notes) * beat_ms / 1000
+    midi = np.pad(midi, ((0, 0), (gm.seconds(rest), 0)))
     length = gm.seconds((intro_bars + body_bars) * gm.BEATS * beat_ms / 1000)
     report(abs(midi.shape[1] - length) < 4 * gm.RATE,
            f"{path.name} plays {midi.shape[1] / gm.RATE:.1f} s, the piece once is {length / gm.RATE:.1f} s")

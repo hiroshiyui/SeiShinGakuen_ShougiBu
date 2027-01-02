@@ -54,6 +54,10 @@ Add a function like `title_theme()`, a mix like `TITLE_MIX`, and a line in
 - **Form.** A short intro, heard once, then a body that loops. 60-100 s of
   body keeps it from wearing out. End the body on a chord that wants the
   first one (C7 before F), not on a full stop.
+- **A jingle** plays once: two or three bars in the intro and a body of 0 bars,
+  as in `game_over_jingle()`. End it on the home chord. It starts at full volume
+  after the last track has faded out. If a sound effect is still ringing then,
+  leave the first beat empty.
 - **Melody.** Mostly F G A C D or its transposition (ヨナ抜き音階). Repeat the
   hook, then vary it. Leave held notes and rests, and let another instrument
   answer there. Save the highest note for one place.
@@ -108,10 +112,12 @@ at a time, so that the user can tell what each one did.
 1. Run `./tools/gen_music.py`, then import once:
    `~/.local/bin/Godot_v4.7.2-stable_linux.x86_64 --headless --import --path .`
 2. In `assets/music/<track>.ogg.import` set `loop=true` and `loop_offset=` to
-   the number that the script printed. Godot's default is no loop.
+   the number that the script printed. Godot's default is no loop, which is
+   right for a jingle.
 3. Add the scene to `SCENE_MUSIC` in `scripts/autoload/SoundManager.gd`.
    Scenes with the same track share it without a restart. `SoundManager`
-   fades every track in and out, so do not write fades into the score.
+   fades every track in and out, so do not write fades into the score. For an
+   event inside a scene, call `SoundManager.play_music("<track>")` there.
 4. Run `check_track.py <track>` again (it also reads the `.import` file) and
    `scripts/tests/music_tests.gd`.
 5. Build, install and launch with `./tools/build_all.sh`, as after any change.
