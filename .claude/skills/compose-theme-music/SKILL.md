@@ -36,6 +36,8 @@ and purpose. Ask only if the mood is really open. Then decide:
 - **Family likeness.** Share something with the title theme (the hook, the
   five-note scale, the koto, the パチッ of a piece at the end of a phrase) and
   change something (tempo, key, lead instrument, how full it is).
+- **An idea from the topic.** "Looking Back" is the title tune played backwards;
+  "Searching for an Answer" finds its home note only once. Say what it is.
 - **How much attention it may take.** Title: a real tune. A game or 詰将棋,
   where people think: slower, sparser, quieter, no catchy lead, long loop.
 - **What it must not sound like.** Where pieces are moved, leave out the パチッ,
@@ -71,7 +73,7 @@ Add a function like `title_theme()`, a mix like `TITLE_MIX`, and a line in
   the instrument is at ease: flute C5-C6, clarinet D4-A5, koto D4-D6, shakuhachi D4-D5.
 - **Beats.** Choose the beat length in whole multiples of 25 ms, so that a bar
   is a whole number of ticks for TiMidity and the loop stays exact.
-- **Loudness.** -22 LUFS for the title, -25 for settings, -30 for the game and 詰将棋. The button
+- **Loudness.** -22 LUFS for the title and credits, -25 for settings, -27 for 棋譜検討, -30 for the game and 詰将棋. The button
   click is quiet and has to stay audible.
 
 ## 3. Render and check
@@ -94,7 +96,11 @@ A `FAULT` must be fixed. Judge each `look` line:
 - "Tune over backing" near or under 0 dB, above all on the phone speaker:
   turn the backing down in the mix.
 - Slow strings are always half loud late and vary in tuning. A lead that
-  starts late (over about 80 ms) needs another instrument or register.
+  starts late (over about 80 ms) needs another instrument or register. If it
+  must be that one, start it early and let another double it softly, as the
+  violin in `credits_theme()`.
+- FluidR3's acoustic piano jumps in loudness between neighbouring notes: use
+  `even_touch()`.
 
 Without a track name `gen_music.py` renders all of them. Do that once at the end,
 and check with `git status` that the other
