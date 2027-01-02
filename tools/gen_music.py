@@ -2,6 +2,7 @@
 """Play the theme music from the scores below, through TiMidity++.
 
     ./tools/gen_music.py                # rewrite it in assets/music/
+    ./tools/gen_music.py game           # only this track
     ./tools/gen_music.py --out DIR      # write somewhere else, to compare
     ./tools/gen_music.py --stems DIR    # keep each instrument as a .wav too
 
@@ -319,26 +320,33 @@ ECHO_2 = """
 """
 
 
+def slow_backing(chords, plucks, held):
+    """A few plucked notes, held chords and one bass note in every bar.
+
+    plucks: (beat, which note of the chord, velocity) for the guitar.
+    held: {part: (velocity, beats)}.
+    """
+    parts = {"guitar": [], "bass": [], **{part: [] for part in held}}
+    bars = [bar.strip() for bar in chords.split("|")]
+    for index, name in enumerate(bars):
+        at = index * BEATS
+        low, notes = CHORDS[name]
+        notes = [pitch(n) for n in notes.split()]
+        for beat, finger, velocity in plucks:
+            parts["guitar"].append((at + beat, notes[finger], velocity, min(2, BEATS - beat)))
+        for part, (velocity, beats) in held.items():
+            parts[part] += [(at, note, velocity, beats) for note in notes[1:]]
+        parts["bass"].append((at, pitch(low), 70, 3))
+    return parts, len(bars)
+
+
 def settings_theme():
     """{part: notes} for the intro and for the body, and their bars."""
-    def backing(chords):
-        parts = {"guitar": [], "epiano": [], "pad": [], "bass": []}
-        bars = [bar.strip() for bar in chords.split("|")]
-        for index, name in enumerate(bars):
-            at = index * BEATS
-            low, notes = CHORDS[name]
-            notes = [pitch(n) for n in notes.split()]
-            # Two notes in the breath before the tune comes in, and two under it.
-            for beat, finger, velocity in ((0, 0, 70), (0.5, 1, 56), (2, 3, 60), (3, 2, 52)):
-                parts["guitar"].append((at + beat, notes[finger], velocity, min(2, BEATS - beat)))
-            for note in notes[1:]:
-                parts["epiano"].append((at, note, 54, BEATS * 0.95))
-                parts["pad"].append((at, note, 56, BEATS))
-            parts["bass"].append((at, pitch(low), 70, 3))
-        return parts, len(bars)
-
-    intro, intro_bars = backing(SETTINGS_INTRO)
-    body, body_bars = backing(SETTINGS_BODY)
+    # Two notes in the breath before the tune comes in, and two under it.
+    plucks = (0, 0, 70), (0.5, 1, 56), (2, 3, 60), (3, 2, 52)
+    held = {"epiano": (54, BEATS * 0.95), "pad": (56, BEATS)}
+    intro, intro_bars = slow_backing(SETTINGS_INTRO, plucks, held)
+    body, body_bars = slow_backing(SETTINGS_BODY, plucks, held)
     del intro["pad"], intro["bass"]
     body["pad"] = [n for n in body["pad"] if n[0] >= 8 * BEATS]  # from B on
     for name, text, velocity, legato in (
@@ -363,10 +371,93 @@ SETTINGS_MIX = {
     "piece":    ("piece", -9.0, 0.20, 0.50),
 }
 
+# --- 対局: "Let's Play the Game" ------------------------------------------------
+#
+# For thinking over, so it asks for nothing: one beat a second, few notes, and
+# silence between them (間). Written the old way, with no chords: a shakuhachi
+# and a koto over an open drone on D. The body is over two minutes, because a
+# game is long. The hook:
+#
+#     Let's-- play- the | game----
+#     A4      Bb4   A4  | G4
+#
+# The scale is 平調子, D Eb G A Bb, the koto tuning of 六段. The second eight
+# bars turn to 律, D E G A B, the scale of court music, for some light.
+#
+# The koto also plays when a piece promotes and at 詰み, high, loud and with a
+# knock of wood. Here it stays soft, and never rises from D5 to A5 as the
+# promotion does. No パチッ, shamisen or claves: those mean a move or 王手.
+
+DRONES = {"D": "D3 D4", "G": "G3 D4 G4", "Eb": "Eb3 Bb3", "A": "A3 D4",
+          "A律": "A3 E4"}
+GAME_INTRO = "D | D"
+GAME_BODY = """
+    D | D | G | D | Eb | G | A | D |
+    G | D | G | A律 | G | D | A律 | D |
+    D | D | G | D | Eb | G | A | D |
+    D | D | Eb | D | G | A | Eb | A
+"""
+GAME_SHAKUHACHI = """
+    A4:2 Bb4:1.5 A4:.5 | G4:3 r:1 | G4:2 A4:1.5 Eb4:.5 | D4:3 r:1 |
+    Bb4:2 D5:1.5 Bb4:.5 | A4:3 r:1 | A4:2 G4:1.5 Eb4:.5 | D4:3 r:1 |
+""" + REST8 + """
+    A4:2 Bb4:1.5 A4:.5 | G4:3 r:1 | G4:2 A4:1.5 Eb4:.5 | D4:3 r:1 |
+    Bb4:2 D5:1.5 Eb5:.5 | D5:3 r:1 | A4:2 G4:1.5 Eb4:.5 | D4:3 r:1 |
+
+    r:4 | r:4 | r:2 G4:2 | A4:3 r:1 |
+    r:4 | r:4 | r:2 Bb4:2 | A4:3 r:1 |
+"""
+# Under the shakuhachi: a low string, and an answer where it breathes.
+GAME_KOTO_LOW = """
+    D3+A3:1 D4:3 | D3:2.5 A4:.5 G4:1 | G3:1 D4:3 | D3:2.5 G4:.5 A4:1 |
+    Eb3:1 Bb3:3 | G3:2.5 D4:.5 G4:1 | A3:1 D4:3 | D3:2.5 A3:.5 D4:1 |
+""" + REST8 + """
+    D3+A3:1 D4:3 | D3:2.5 A4:.5 G4:1 | G3:1 D4:3 | D3:2.5 G4:.5 A4:1 |
+    Eb3:1 Bb3:3 | G3:2.5 D4:.5 G4:1 | A3:1 D4:3 | D3:2.5 A3:.5 D4:1 |
+
+    D3:4 | r:2 A4:2 | Eb3:1 Bb3:3 | D3:2 D4:2 |
+    G3:4 | A3:2 D4:2 | Eb3:1 G4:3 | A3:2.5 G4:.5 A4:1 |
+"""
+# The koto alone, in 律.
+GAME_KOTO = REST8 + """
+    G3+D5:1.5 B4:.5 A4:2 | D3+A4:1 G4:.5 E4:.5 D4:2 |
+    G3+B4:1.5 A4:.5 G4:2 | A3+E4:2 A4:2 |
+    G3+D5:1.5 E5:.5 D5:1 B4:1 | D3+A4:2 r:2 |
+    A3+G4:1 A4:1 E4:2 | D3+D4:3 r:1 |
+""" + REST8 + REST8
+
+
+def game_theme():
+    """{part: notes} for the intro and for the body, and their bars."""
+    def drone(text):
+        bars = [bar.strip() for bar in text.split("|")]
+        return [(index * BEATS, pitch(note), 54, BEATS)
+                for index, name in enumerate(bars) for note in DRONES[name].split()], len(bars)
+
+    intro, body = {}, {}
+    intro["pad"], intro_bars = drone(GAME_INTRO)
+    body["pad"], body_bars = drone(GAME_BODY)
+    intro["koto low"] = line("D3+A3:1 D4:3 | r:2 A4:2", 50, 1.8)[0]
+    for name, text, velocity, legato in (("shakuhachi", GAME_SHAKUHACHI, 52, 1.0),
+                                         ("koto low", GAME_KOTO_LOW, 50, 1.8),
+                                         ("koto", GAME_KOTO, 52, 1.8)):
+        body[name], bars = line(text, velocity, legato)
+        assert bars == body_bars, f"{name} has {bars} bars, not {body_bars}"
+    return intro, intro_bars, body, body_bars
+
+
+GAME_MIX = {
+    "shakuhachi": (77, 0.0,  0.00, 0.60),
+    "koto":     (107, 0.0,   0.15, 0.60),
+    "koto low": (107, -5.0,  0.25, 0.60),
+    "pad":      (89, -9.0,   0.00, 0.45),
+}
+
 # name: (score, mix, ms in a beat, where an off-beat quaver falls, loudness in LUFS)
 TRACKS = {
     "title": (title_theme, TITLE_MIX, 650, 0.57, -22.0),
     "settings": (settings_theme, SETTINGS_MIX, 900, 0.5, -25.0),
+    "game": (game_theme, GAME_MIX, 1000, 0.5, -30.0),
 }
 
 
@@ -584,14 +675,18 @@ def write_stereo(path: Path, x: np.ndarray) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("track", nargs="*", help="only these tracks (default: all)")
     parser.add_argument("--out", type=Path, default=OUT, help="folder for the .ogg and .mid files")
     parser.add_argument("--stems", type=Path, help="folder to keep each instrument in, by track")
     args = parser.parse_args()
     if not SOUNDFONT.exists():
         parser.error(f"{SOUNDFONT} is missing: install fluid-soundfont-gm")
+    if unknown := set(args.track) - set(TRACKS):
+        parser.error(f"no such track: {', '.join(unknown)} (there are {', '.join(TRACKS)})")
     for folder in filter(None, (args.out, args.stems)):
         folder.mkdir(parents=True, exist_ok=True)
-    for name, track in TRACKS.items():
+    for name in args.track or TRACKS:
+        track = TRACKS[name]
         if args.stems:
             (args.stems / name).mkdir(exist_ok=True)
         x, jump, score_file = render(name, *track, args.stems and args.stems / name)

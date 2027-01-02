@@ -106,7 +106,7 @@ func _test_switch() -> void:
 	title.free()
 
 func _test_loop() -> void:
-	for track in ["title", "settings"]:
+	for track in ["title", "settings", "game"]:
 		var stream: AudioStreamOggVorbis = load("res://assets/music/%s.ogg" % track)
 		_player.stream = stream
 		_player.play(stream.get_length() - 0.5)

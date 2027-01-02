@@ -6,6 +6,7 @@ extends Node
 const SCENE_MUSIC := {
 	"res://scenes/MainMenu.tscn": "title",
 	"res://scenes/SettingsScreen.tscn": "settings",
+	"res://scenes/Main.tscn": "game",
 	# A short visit from the title (first launch) or from settings.
 	"res://scenes/AvatarPicker.tscn": KEEP_MUSIC,
 }
