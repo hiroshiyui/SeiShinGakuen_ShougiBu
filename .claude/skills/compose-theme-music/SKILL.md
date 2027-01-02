@@ -63,14 +63,15 @@ Add a function like `title_theme()`, a mix like `TITLE_MIX`, and a line in
   answer there. Save the highest note for one place.
 - **A classical Japanese piece** has no chords: a drone of octaves and fifths
   (`DRONES`), and the scale 平調子 (D Eb G A Bb) or 律 (D E G A B). See
-  `game_theme()`.
+  `game_theme()` and `tsume_theme()`. A half step over the drone (Eb on D) is
+  part of the style when it passes; the checker shows it as `look`.
 - **Harmony.** `CHORDS` has the voicings. Keep chords under the tune, and
   nothing but bass below about C3.
 - **Arrangement.** Add or change one thing per section. Play the lead where
   the instrument is at ease: flute C5-C6, clarinet D4-A5, koto D4-D6, shakuhachi D4-D5.
 - **Beats.** Choose the beat length in whole multiples of 25 ms, so that a bar
   is a whole number of ticks for TiMidity and the loop stays exact.
-- **Loudness.** -22 LUFS for the title, -25 for settings, -30 for the game. The button
+- **Loudness.** -22 LUFS for the title, -25 for settings, -30 for the game and 詰将棋. The button
   click is quiet and has to stay audible.
 
 ## 3. Render and check
