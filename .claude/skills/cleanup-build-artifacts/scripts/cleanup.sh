@@ -56,10 +56,11 @@ remove() {  # label, then paths
 old_outputs=()
 shopt -s nullglob
 for f in build/seishingakuen-*.apk build/seishingakuen-*.apk.idsig \
+         build/seishingakuen-*.apk.asc build/seishingakuen-*.AppImage.asc \
          build/seishingakuen-*.aab \
          build/seishingakuen-*.AppImage build/seishingakuen-*.AppImage.sha256; do
     case "$f" in
-        *"-v${VERSION}.apk"|*"-v${VERSION}.apk.idsig"|*"-v${VERSION}.aab"|*"-v${VERSION}-"*) ;;
+        *"-v${VERSION}.apk"|*"-v${VERSION}.apk.idsig"|*"-v${VERSION}.apk.asc"|*"-v${VERSION}.aab"|*"-v${VERSION}-"*) ;;
         *) old_outputs+=("$f") ;;
     esac
 done

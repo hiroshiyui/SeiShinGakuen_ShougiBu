@@ -42,7 +42,7 @@ and verify the file, then hand them the checklist.
    with the absolute path to the APK filled in:
    1. **Upload files** → `~/MyProjects/SeiShinGakuen_ShougiBu/build/seishingakuen-release-v<X.Y.Z>.apk`
       and `~/MyProjects/SeiShinGakuen_ShougiBu/build/seishingakuen-v<X.Y.Z>-x86_64.AppImage`.
-      Not the `.idsig` or `.sha256`.
+      Not the `.idsig`, `.sha256` or `.asc`.
    2. Keep the type **Executable**. Tick **Android** on the APK and
       **Linux** on the AppImage, and nothing else (for 1.2.0 the APK
       went out marked as macOS at first).

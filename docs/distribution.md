@@ -14,9 +14,12 @@
 | F-Droid | https://f-droid.org/ja/packages/org.seishingakuen.shougibu/ | F-Droid 利用者 | リリースタグから自動でビルド・更新される。掲載文・スクリーンショット・更新履歴は `fastlane/metadata/android/` から読まれる。 |
 
 Linux デスクトップ版（AppImage、x86_64、1.1.1 から）は GitHub Releases と、
-1.2.0 からは itch.io でも同じファイルを配布する（ADR-0013）。署名は無く、
-GitHub Releases の `.sha256` ファイルで整合性を確認する。F-Droid は
+1.2.0 からは itch.io でも同じファイルを配布する（ADR-0013）。整合性は
+GitHub Releases の `.sha256` ファイルで確認する。F-Droid は
 Android 版だけ。
+
+1.3.2 より後のリリースでは、GitHub Releases の APK と AppImage に、作者の
+GPG 鍵による署名ファイル（`.asc`）も添付する。確認の手順は README にある。
 
 このドキュメントは itch.io 出品時にコピー＆ペーストするための原稿を
 集約している。リリース毎にここを更新してから itch.io に反映する運用
@@ -105,7 +108,7 @@ https://github.com/hiroshiyui/SeiShinGakuen_ShougiBu/issues
 
 ## リリース毎の運用
 
-1. GitHub Releases に v\<X.Y.Z> をタグ付けで公開（一次配布）。APK と `.idsig` に加え、`seishingakuen-v<X.Y.Z>-x86_64.AppImage` とその `.sha256` を添付する。
+1. GitHub Releases に v\<X.Y.Z> をタグ付けで公開（一次配布）。APK と `.idsig` に加え、`seishingakuen-v<X.Y.Z>-x86_64.AppImage` とその `.sha256`、さらに APK と AppImage それぞれの GPG 署名（`.asc`）を添付する。署名は作者が自分で行う。
 2. リリースノートと SHA-256 を `docs/release-notes/<X.Y.Z>.md` に反映。
 3. このドキュメントの「主な特徴」が変わっていれば該当箇所を更新。
 4. itch.io の Edit game → Uploads で新しい APK（Android にチェック）と AppImage（Linux にチェック）をアップロード、旧バージョンは「Hide this file」で非表示にする（Claude Code では `publish-to-itch-dot-io` スキルが手順を案内）。Devlog にバージョン更新を投稿（任意だがフォロワー通知が出る）。

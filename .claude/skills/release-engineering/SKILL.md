@@ -13,12 +13,13 @@ You are performing release engineering tasks for **清正学園将棋部** (SeiS
 The release infrastructure is real and tested — confirm anything that looks ambiguous against the actual files rather than this skill. The previous release (`git describe --tags --abbrev=0`, and its `chore(release):` commit via `git show <tag> --stat`) is the best template for what a release touches.
 
 - **Build pipeline.** [`tools/build_all.sh`](../../tools/build_all.sh) drives everything (Rust desktop + Android cross-compile, font subsets, Godot export). Flags: `--release` for a signed APK, `--skip-{desktop,android,fonts,apk}`, `--test` for `cargo test`, `--linux` for the Linux AppImages. (`--aab` produces a Play-Store-only artefact we don't ship — leave it alone.)
-- **Linux AppImage** (since 1.1.1, [ADR-0013](../../docs/adr/0013-linux-appimage-secondary-target.md)). `--linux` builds the portable x86_64 `.so` in a glibc-2.31 podman container, exports the `Linux x86_64` preset, smoke-runs it headless, and packs `build/seishingakuen-v<X.Y.Z>-x86_64.AppImage` + `.sha256`. arm64 is not shipped (the sub-scripts keep `--arch arm64`). Unsigned by design; the `.sha256` is the integrity story. Tooling pinned in `tools/appimage/appimage.lock`. Details: [`docs/linux-build.md`](../../docs/linux-build.md). The same AppImage goes to GitHub Releases and, since 1.2.0, itch.io.
+- **Linux AppImage** (since 1.1.1, [ADR-0013](../../docs/adr/0013-linux-appimage-secondary-target.md)). `--linux` builds the portable x86_64 `.so` in a glibc-2.31 podman container, exports the `Linux x86_64` preset, smoke-runs it headless, and packs `build/seishingakuen-v<X.Y.Z>-x86_64.AppImage` + `.sha256`. arm64 is not shipped (the sub-scripts keep `--arch arm64`). It carries no embedded signature; its `.sha256` and detached GPG signature (`.asc`) vouch for it. Tooling pinned in `tools/appimage/appimage.lock`. Details: [`docs/linux-build.md`](../../docs/linux-build.md). The same AppImage goes to GitHub Releases and, since 1.2.0, itch.io.
 - **Versioning.** Three fields, kept in sync by the release commit:
   - `version/code` and `version/name` in [`export_presets.cfg`](../../export_presets.cfg) (`[preset.0.options]`) — what Android sees; `version/name` also suffixes the output filename.
   - `config/version` in [`project.godot`](../../project.godot) — the runtime source for the on-screen `v<X.Y.Z>` badge on the main menu.
 - **Signing — release.** Keystore outside the repo at `~/.local/share/godot/keystores/seishingakuen-release.keystore`, alias `seishingakuen`. Password in `.android-release-pass` at the repo root (gitignored). The script exports `GODOT_ANDROID_KEYSTORE_RELEASE_{PATH,USER,PASSWORD}` for one export only — **no signing secrets in `export_presets.cfg`** (its `keystore/*` fields stay empty), **no patches to Godot's global `editor_settings-4.7.tres`**. Expected cert: `CN=Hiroshi Y., …, C=TW`, SHA-256 `a00c27ca1d929a25f129d4c6bb6b6c36212e9f2c049628325caca4e3ec5fed8d`.
 - **Signing — debug.** Godot's own debug keystore (`CN=Godot, OU=Godot Engine, O=Stichting Godot, C=NL`), configured globally. Because it's a **different cert** from release, a device that has a debug build can't `adb install -r` a release build (and vice versa) — see the smoke-install step.
+- **Signing — GPG.** The user signs the APK and the AppImage with their own key, giving one detached `.asc` per file. Separate from the APK's keystore signature, and never done by Claude — see "GPG Signing".
 - **Tags.** Annotated, no `v` prefix (e.g. `1.0.7`); each tag points at its `chore(release):` commit.
 - **Release docs** (all updated in the release commit — see "Release Docs" below): `CHANGELOG.md`, `docs/release-notes/<X.Y.Z>.md`, and the fastlane changelog in **both** locales: `fastlane/metadata/android/{ja,en-US}/changelogs/<versionCode>.txt`.
 - **Tests.** Rust unit + perft in `native/shogi_core/src/`; GDScript headless suites in `scripts/tests/`. All ten must pass — see "Test Gate".
@@ -87,14 +88,15 @@ Confirm at each step that's user-visible.
    - Wake the screen first if needed (`adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard`) — a black screencap usually means the display is dozing, not a crash.
    - Confirm the menu badge shows `v<X.Y.Z>`, start a game vs AI, play a move (e.g. 7六歩), and confirm the AI replies — proves the native lib and model work in the signed bundle.
 10. **Release commit + tag** (see "Git Conventions"). Commit exactly: `export_presets.cfg`, `project.godot`, `CHANGELOG.md`, `docs/release-notes/<X.Y.Z>.md`, `fastlane/metadata/android/ja/changelogs/<code>.txt`, `fastlane/metadata/android/en-US/changelogs/<code>.txt`.
-11. **Push** only after explicit confirmation: `git push origin main && git push origin <X.Y.Z>`.
-12. **Publish the GitHub Release** (see below) — confirm first.
-13. **itch.io** — once the GitHub Release is live, use the `publish-to-itch-dot-io` skill: it verifies the APK and AppImage, then the user uploads them by hand in the web UI.
+11. **Ask the user for the GPG signatures — hard gate.** Give them the commands from "GPG Signing", then stop and wait. Go on only when they say it's done *and* both signatures verify.
+12. **Push** only after explicit confirmation: `git push origin main && git push origin <X.Y.Z>`.
+13. **Publish the GitHub Release** (see below) — confirm first.
+14. **itch.io** — once the GitHub Release is live, use the `publish-to-itch-dot-io` skill: it verifies the APK and AppImage, then the user uploads them by hand in the web UI.
 
 ### Git Conventions
 
 - Release commit: `chore(release): version <X.Y.Z>`, no body needed.
-- **No GPG signing**, no `--signoff`. Add a `Co-Authored-By:` trailer when Claude collaborated — mirror the identity string from the most recent Claude-co-authored commit (`git log -5 --format=%B | grep Co-Authored-By`), adjusting for the current model.
+- **Commits and tags are not GPG-signed** (only the release files are, see "GPG Signing"), and no `--signoff`. Add a `Co-Authored-By:` trailer when Claude collaborated — mirror the identity string from the most recent Claude-co-authored commit (`git log -5 --format=%B | grep Co-Authored-By`), adjusting for the current model.
 - See the `commit-and-push` skill for general commit workflow.
 
 ### Tag Convention
@@ -189,21 +191,49 @@ godot-rust needs all engine classes, and without them the board stays empty.
 
 If the size changed noticeably, mention it in the release notes.
 
+## GPG Signing
+
+Signing needs the user's passphrase, so **never run `gpg --detach-sign` yourself**, even if the agent might have the passphrase cached. Ask the user to run these in a terminal, with the real version filled in:
+
+```bash
+cd ~/MyProjects/SeiShinGakuen_ShougiBu
+gpg --detach-sign --armor build/seishingakuen-release-v<X.Y.Z>.apk
+gpg --detach-sign --armor build/seishingakuen-v<X.Y.Z>-x86_64.AppImage
+```
+
+End the message with that request and wait for the answer. Don't push, publish or offer to skip the signatures meanwhile.
+
+Once the user says it's done, verify both files. This needs no passphrase:
+
+```bash
+for f in build/seishingakuen-release-v<X.Y.Z>.apk build/seishingakuen-v<X.Y.Z>-x86_64.AppImage; do
+  echo "== $f"
+  LC_ALL=C gpg --status-fd 1 --verify "$f.asc" "$f" 2>/dev/null | grep -E 'GOODSIG|VALIDSIG|BADSIG|ERRSIG|EXPKEYSIG|NO_PUBKEY'
+done
+```
+
+Each file must show `GOODSIG`, and a `VALIDSIG` line **ending** in the primary key fingerprint `37A45B21B45EA42EBE6CE74C9F353471AF05D276`. Anything else, or a missing `.asc`: **stop** and tell the user what gpg said.
+
+- **A rebuild makes the signature worthless.** If either file is built again after signing, ask for a new signature.
+- **The key expires on 2027-05-25** unless the user extends it. If gpg reports an expired key, ask the user to extend it; don't work around it.
+
 ## GitHub Release
 
-Upload both the APK and its `.idsig`, with the release-notes file as the body:
+Upload the APK with its `.idsig`, the AppImage with its `.sha256`, and the `.asc` of both, with the release-notes file as the body:
 
 ```bash
 gh release create <X.Y.Z> --title "<X.Y.Z>" \
   --notes-file docs/release-notes/<X.Y.Z>.md \
   build/seishingakuen-release-v<X.Y.Z>.apk \
   build/seishingakuen-release-v<X.Y.Z>.apk.idsig \
+  build/seishingakuen-release-v<X.Y.Z>.apk.asc \
   build/seishingakuen-v<X.Y.Z>-x86_64.AppImage \
-  build/seishingakuen-v<X.Y.Z>-x86_64.AppImage.sha256
-gh release view <X.Y.Z> --json isDraft,isPrerelease,assets   # confirm public + four assets
+  build/seishingakuen-v<X.Y.Z>-x86_64.AppImage.sha256 \
+  build/seishingakuen-v<X.Y.Z>-x86_64.AppImage.asc
+gh release view <X.Y.Z> --json isDraft,isPrerelease,assets   # confirm public + six assets
 ```
 
-Release notes should carry a short Linux section: how to run (`chmod +x`, double-click or `./…AppImage`) and the glibc 2.31 floor.
+Release notes should carry a short Linux section: how to run (`chmod +x`, double-click or `./…AppImage`) and the glibc 2.31 floor. Up to 1.3.2 that section said 「署名はありません」; don't copy that line. Say instead that both files come with a GPG signature (`.asc`), and give the key fingerprint and `gpg --verify <file>.asc <file>`.
 
 ## Signature & Keystore Reference
 
@@ -218,6 +248,7 @@ The keystore is irreplaceable: every release of this package id must carry the s
 ## Important Reminders
 
 - **Confirm before any push, tag push, GitHub Release, or anything public.**
+- **No release without the user's GPG signatures** on the APK and the AppImage, both verified.
 - **Never ship a debug-signed APK.** `CN=Godot` in `apksigner` output = stop.
 - **`version/code` only goes up**, and all three version fields move together.
 - **Same binary everywhere.** itch.io gets the exact APK and AppImage attached to the GitHub Release (the itch skill checks the SHA-256).

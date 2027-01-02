@@ -31,6 +31,16 @@ Android 7.0（API 24）以降 / arm64-v8a。Google Play ストアは方針とし
 Debian 11 以降）の x86_64 環境で動作する。GitHub Releases の
 `.sha256` ファイルで整合性を確認できる。
 
+1.3.2 より後のリリースでは、GitHub Releases の APK と AppImage に、作者の
+GPG 鍵による署名ファイル（`.asc`）も付く。次のように確認できる:
+
+```bash
+curl -sL https://github.com/hiroshiyui.gpg | gpg --import
+gpg --verify <ファイル名>.asc <ファイル名>
+```
+
+鍵の指紋は `37A4 5B21 B45E A42E BE6C  E74C 9F35 3471 AF05 D276`。
+
 ## スクリーンショット
 
 | タイトル画面 | 対戦相手選択 | 対局画面 |
